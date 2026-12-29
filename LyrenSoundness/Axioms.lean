@@ -1,6 +1,8 @@
 import LyrenSoundness.Base
+import LyrenSoundness.BaseExamples
 import LyrenSoundness.Numbers.Examples
 import LyrenSoundness.Numbers.Induction
+import LyrenSoundness.SetModel.Sound
 
 /-!
 # The axioms of each result
@@ -31,3 +33,11 @@ as an unfinished proof (`sorryAx`).
 info: 'LyrenSoundness.Base.accepted_derivable' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms LyrenSoundness.Base.accepted_derivable
+
+/-- info: 'LyrenSoundness.Base.all_of_empty' depends on axioms: [propext] -/
+#guard_msgs in #print axioms LyrenSoundness.Base.all_of_empty
+
+/--
+info: 'LyrenSoundness.SetModel.consistent' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms LyrenSoundness.SetModel.consistent

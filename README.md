@@ -22,6 +22,7 @@ The goal is a theorem of this form, for the rules of
 | No number satisfies an order that the kernel refutes | [Orders.lean](LyrenSoundness/Numbers/Orders.lean) `refuted_sound` |
 | An induction over a number may take the steps of its last numeral | [Induction.lean](LyrenSoundness/Numbers/Induction.lean) `recur_value` |
 | These rules alone do not prove `1 ≤ 0` | [Orders.lean](LyrenSoundness/Numbers/Orders.lean) `no_proof_of_empty` |
+| Functions, pairs, universes, paths, systems, and Kan operations without Glue or `hcompU` are consistent in a set model (no Mathlib) | [Sound.lean](LyrenSoundness/SetModel/Sound.lean) `SetModel.consistent` |
 
 They are about the rules, written again in Lean, and not about the code of the kernel. The
 kernel also has quicker ways to the same results, such as an index of products, which these
@@ -42,6 +43,19 @@ tools/probe.sh --lyr PATH     # a lyr that you built, to try a patch or a fix
 The first form keeps a clone of its own in `.lyren` and moves it to `origin/main` at each
 run, so a result is always about the Lyren of that moment. It prints the commit. The
 workflow `probes` runs it for each change and once a day.
+
+[probes/kan](probes/kan) holds values that a transport along `ua` computes. The `.ktt` files
+beside them state the same claims for the checker of Kubus, which agrees on each of them;
+the script does not run those.
+
+[probes/glue](probes/glue) and [probes/sums](probes/sums) are of another kind. They try
+errors that the authors of Kubus found in their own rules. Lyren rejects those of `sums`,
+apart from a twin that has to pass.
+Those of `glue` make the kernel compute a transport along glued types that has no meaning
+in the model of Kubus. No false statement that the kernel accepts there has been found,
+and it is reported as [#6912](https://github.com/ubugeeei-prod/lyren/issues/6912). The
+[roadmap](docs/roadmap.md#段階0-既知の誤りを先に当てる) has the details, and the patch
+beside the programs stops that transport, to show that the kernel computes it.
 
 ## The base
 
