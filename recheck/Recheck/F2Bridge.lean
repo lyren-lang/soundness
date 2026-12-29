@@ -325,14 +325,18 @@ partial def transTerm (d : Dump) (env : F2Env) (kinds : List VarKind) (scope : L
     | none => fail s!"variable {addr} out of scope"
   | 2 =>
     let n ← liftDM (d.natAt r.x)
-    if r.y < 3 then noRule "u32 literal is outside F2 bridge"
+    if r.y < 3 then
+      if n ≤ 64 then pure (F2.u32Lit n)
+      else noRule "large u32 literal in F2 bridge"
     else if (← liftDM (d.record r.y)).tag == 34 then
       if n ≤ 64 then pure (F2.natLit n)
       else noRule "large nat literal in F2 bridge"
-    else noRule "u32 literal is outside F2 bridge"
+    else
+      if n ≤ 64 then pure (F2.u32Lit n)
+      else noRule "large u32 literal in F2 bridge"
   | 3 => pure (.univ (← transLvl d r.x))
   | 4 => noRule "level type is outside F2"
-  | 5 => noRule "u32 type is outside F2 bridge"
+  | 5 => pure U32Ty
   | 6 => pure BoolTy
   | 7 => pure btrue
   | 8 => pure bfalse
@@ -430,7 +434,21 @@ partial def transTerm (d : Dump) (env : F2Env) (kinds : List VarKind) (scope : L
     let gSides ← transGlueSides d env kinds scope A r.z
     let (φ, _, e) := combineGlueSides gSides
     pure (.unglue φ e g)
-  | 39 => noRule "path induction (pelim) is outside F2 bridge (use F1)"
+  | 39 =>
+    -- Path induction (`pelim m b p`) translated via CCHM singleton contraction:
+    -- `transp (i. m (p @ i) (j. p @ (i ∧ j))) φ b` (with `φ = 1` when `p` is syntactically `refl`)
+    let m ← transTerm d env kinds scope r.x
+    let b ← transTerm d env kinds scope r.y
+    let p ← transTerm d env kinds scope r.z
+    let pR ← liftDM (d.record r.z)
+    let isSyntacticRefl := pR.tag == 36 && pR.z == 0 && pR.x == 0
+    let phi : I := if isSyntacticRefl then .one else .zero
+    let pAt := Tm.papp p.dshift (.var 0)
+    let pSeg := Tm.plam (.papp p.dshift.dshift (.and (.var 1) (.var 0)))
+    let line := match m.dshift with
+      | .lam _ (.lam _ body) => body.subst (fun | 0 => pSeg | 1 => pAt | n + 2 => .var n) I.var
+      | m' => Tm.apps m' [pAt, pSeg]
+    pure (.transp line phi b)
   | 79 =>
     let lk ← liftDM (d.record r.y)
     if lk.tag != 53 || lk.z != 0 then fail s!"invalid bool cases at {addr}"
@@ -438,7 +456,7 @@ partial def transTerm (d : Dump) (env : F2Env) (kinds : List VarKind) (scope : L
     let noB ← transTerm d env kinds scope lk.x
     let yesB ← transTerm d env kinds scope lk.y
     let tgt ← transTerm d env kinds scope r.z
-    let motBody := Tm.app mot.shift (.var 0)
+    let motBody := match mot with | .lam _ body => body | _ => Tm.app mot.shift (.var 0)
     pure (.elim boolIdx .tnil motBody (.tcons noB (.tcons yesB .tnil)) tgt)
   | 68 =>
     let prod ← transTerm d env kinds scope r.x
@@ -480,22 +498,22 @@ partial def transTerm (d : Dump) (env : F2Env) (kinds : List VarKind) (scope : L
           noRule "cannot extract sum parameters from motive in F2 bridge"
         pAddrs.mapM (transTerm d env kinds scope)
       else noRule "non-lambda motive on parameterized sum in F2 bridge"
-    let motBody := Tm.app motFn.shift (.var 0)
+    let motBody := match motFn with | .lam _ body => body | _ => Tm.app motFn.shift (.var 0)
     -- Reorder methods when a constructor has dims > 0 or multiple rec args
     let mut branches : List Tm := []
     for (m, cdecl) in mTerms.zip ddecl.ctors do
-      if cdecl.recPos.length == 0 && cdecl.dims == 0 then
+      if cdecl.recPos.length ≤ 1 && cdecl.dims == 0 then
         branches := branches ++ [m]
-      else if cdecl.args.length == 2 && cdecl.recPos.length == 2 && cdecl.dims == 1 then
-        -- e.g. `squash (x y : S) : x = y`, Lyren method has type `(x : S) (ih_x : P x) (y : S) (ih_y : P y) -> Path ...`
-        -- or ignores ihs if `| r s -> ...` (wait: in Lyren `all` takes `(r : P x) (s : P y)` or `(x : S) (ih_x : P x) (y : S) (ih_y : P y)`!)
+      else if cdecl.args.length == 1 && cdecl.recPos.length == 1 && cdecl.dims == 1 then
         let S := Tm.data dIdx (Tm.ofList ps)
-        let P0 := Tm.app motFn.shift (.var 0) -- under x
-        let P1 := Tm.app (motFn.wkN 2 0) (.var 0) -- under x, y
+        let b := Tm.lam S (.lam (Tm.app motFn.shift (.var 0))
+          (.plam (.papp (Tm.apps (m.wkN 2 1) [.var 1, .var 0]) (.var 0))))
+        branches := branches ++ [b]
+      else if cdecl.args.length == 2 && cdecl.recPos.length == 2 && cdecl.dims == 1 then
+        let S := Tm.data dIdx (Tm.ofList ps)
         let b := Tm.lam S (.lam S.shift (.lam (Tm.app (motFn.wkN 2 0) (.var 1))
           (.lam (Tm.app (motFn.wkN 3 0) (.var 1))
             (.plam (.papp (Tm.apps (m.wkN 4 1) [.var 3, .var 1, .var 2, .var 0]) (.var 0))))))
-        let _ := P0; let _ := P1
         branches := branches ++ [b]
       else if cdecl.recPos.length == 0 && cdecl.dims == 1 then
         -- e.g. `loop : base = base` or `merid (a : A) : north = south`

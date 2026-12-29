@@ -1,5 +1,6 @@
 import LyrenSoundness.F2.Core
 import Model.Minimal
+import Model.Whnf.Canon2
 
 /-!
 # Stage 5 (F2): Consistency of the full cubical theory (`ua`/Glue, HITs, `1 ≤ 0`)
@@ -68,5 +69,129 @@ info: 'Audit.F2.checker_consistent_all' depends on axioms: [propext, Classical.c
 info: 'Audit.F2.checker_consistent_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms checker_consistent_empty
+
+/-! ## Stage 7: Canonicity for `Bool` and `Nat` in F2 -/
+
+private theorem lookup_prelude {S : Sig} (hExt : S.take f2Prelude.length = f2Prelude)
+    {k : Nat} (hk : k < f2Prelude.length) : S[k]? = f2Prelude[k]? := by
+  have h1 : (S.take f2Prelude.length)[k]? = S[k]? := List.getElem?_take_of_lt hk
+  rw [← h1, hExt]
+
+private theorem canon_bool_cases {S : Sig} (hExt : S.take f2Prelude.length = f2Prelude)
+    (hWf : WfSig S) {t' : Tm} (hc : Canon S boolIdx t') :
+    t' = bfalse ∨ t' = btrue := by
+  have hBool : S[boolIdx]? = some (.data boolDecl) := lookup_prelude hExt (by decide)
+  have hBoolTy : HasTy S 0 .one [] BoolTy (.univ 0) :=
+    .data hBool (by decide) (.nil (.nil trivial))
+  cases hc with
+  | hcomp hD hHIT _ =>
+    rw [hBool] at hD; cases hD
+    simp [boolDecl, DataDecl.isHIT] at hHIT
+  | con hD hC _ _ _ hty =>
+    rename_i D c C L rs _ _ _
+    rw [hBool] at hD; cases hD
+    have hInv := Model.Whnf.con_inv hWf hBool hC hty hBoolTy
+    have hrs : rs.length = C.dims := hInv.2.2.2.1
+    have hL : L.length = C.args.length := hInv.2.2.2.2.2.1
+    match c, hC with
+    | 0, hC =>
+      simp [boolDecl] at hC; cases hC
+      have hL0 : L = [] := List.eq_nil_of_length_eq_zero hL
+      have hrs0 : rs = [] := List.eq_nil_of_length_eq_zero hrs
+      subst hL0; subst hrs0; exact Or.inl rfl
+    | 1, hC =>
+      simp [boolDecl] at hC; cases hC
+      have hL0 : L = [] := List.eq_nil_of_length_eq_zero hL
+      have hrs0 : rs = [] := List.eq_nil_of_length_eq_zero hrs
+      subst hL0; subst hrs0; exact Or.inr rfl
+    | _ + 2, hC =>
+      simp [boolDecl] at hC
+
+private theorem canon_nat_numeral {S : Sig} (hExt : S.take f2Prelude.length = f2Prelude)
+    (hWf : WfSig S) {t' : Tm} (hc : Canon S natIdx t') :
+    ∃ n : Nat, t' = natLit n := by
+  have hNat : S[natIdx]? = some (.data natDecl) := lookup_prelude hExt (by decide)
+  have hNatTy : HasTy S 0 .one [] NatTy (.univ 0) :=
+    .data hNat (by decide) (.nil (.nil trivial))
+  induction hc with
+  | hcomp hD hHIT _ =>
+    rw [hNat] at hD; cases hD
+    simp [natDecl, DataDecl.isHIT] at hHIT
+  | con hD hC _ _ _ hty ih =>
+    rename_i D c C L rs _ _ _
+    rw [hNat] at hD; cases hD
+    have hInv := Model.Whnf.con_inv hWf hNat hC hty hNatTy
+    have hrs : rs.length = C.dims := hInv.2.2.2.1
+    have hL : L.length = C.args.length := hInv.2.2.2.2.2.1
+    match c, hC with
+    | 0, hC =>
+      simp [natDecl] at hC; cases hC
+      have hL0 : L = [] := List.eq_nil_of_length_eq_zero hL
+      have hrs0 : rs = [] := List.eq_nil_of_length_eq_zero hrs
+      subst hL0; subst hrs0; exact ⟨0, rfl⟩
+    | 1, hC =>
+      simp [natDecl] at hC; cases hC
+      have hrs0 : rs = [] := List.eq_nil_of_length_eq_zero hrs
+      subst hrs0
+      match L, hL, ih with
+      | [m], _, ih =>
+        obtain ⟨n, rfl⟩ := ih 0 (by simp) (by decide)
+        exact ⟨n + 1, rfl⟩
+    | _ + 2, hC =>
+      simp [natDecl] at hC
+
+/-- **Boolean canonicity (Stage 7):** in any well-formed F2 signature extending `f2Prelude`,
+    every closed term of type `Bool` is judgmentally equal to `bfalse` or `btrue`. -/
+theorem canonicity_bool {S : Sig} (hExt : S.take f2Prelude.length = f2Prelude)
+    (hWf : WfSig S) (t : Tm) (ht : HasTy S 0 .one [] t BoolTy) :
+    EqTm S 0 .one [] t bfalse BoolTy ∨ EqTm S 0 .one [] t btrue BoolTy := by
+  have hBool : S[boolIdx]? = some (.data boolDecl) := lookup_prelude hExt (by decide)
+  obtain ⟨t', heq, hcan⟩ := Model.Whnf.canonicity S boolIdx boolDecl t hWf hBool rfl ht
+  rcases canon_bool_cases hExt hWf hcan with rfl | rfl
+  · exact Or.inl heq
+  · exact Or.inr heq
+
+/-- **Natural number canonicity (Stage 7):** in any well-formed F2 signature extending
+    `f2Prelude`, every closed term of type `Nat` is judgmentally equal to a numeral `natLit n`. -/
+theorem canonicity_nat {S : Sig} (hExt : S.take f2Prelude.length = f2Prelude)
+    (hWf : WfSig S) (t : Tm) (ht : HasTy S 0 .one [] t NatTy) :
+    ∃ n : Nat, EqTm S 0 .one [] t (natLit n) NatTy := by
+  have hNat : S[natIdx]? = some (.data natDecl) := lookup_prelude hExt (by decide)
+  obtain ⟨t', heq, hcan⟩ := Model.Whnf.canonicity S natIdx natDecl t hWf hNat rfl ht
+  obtain ⟨n, rfl⟩ := canon_nat_numeral hExt hWf hcan
+  exact ⟨n, heq⟩
+
+/-- Boolean canonicity for any user unit accepted by `F2.checkUnit`. -/
+theorem checker_canonicity_bool {decls : List Entry} {h : PLift (WfSig (f2Prelude ++ decls))}
+    (ok : checkUnit decls = .ok h) (t : Tm) (ht : HasTy (f2Prelude ++ decls) 0 .one [] t BoolTy) :
+    EqTm (f2Prelude ++ decls) 0 .one [] t bfalse BoolTy ∨
+    EqTm (f2Prelude ++ decls) 0 .one [] t btrue BoolTy :=
+  canonicity_bool List.take_left (checkUnit_sound ok) t ht
+
+/-- Natural number canonicity for any user unit accepted by `F2.checkUnit`. -/
+theorem checker_canonicity_nat {decls : List Entry} {h : PLift (WfSig (f2Prelude ++ decls))}
+    (ok : checkUnit decls = .ok h) (t : Tm) (ht : HasTy (f2Prelude ++ decls) 0 .one [] t NatTy) :
+    ∃ n : Nat, EqTm (f2Prelude ++ decls) 0 .one [] t (natLit n) NatTy :=
+  canonicity_nat List.take_left (checkUnit_sound ok) t ht
+
+/--
+info: 'Audit.F2.canonicity_bool' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms canonicity_bool
+
+/--
+info: 'Audit.F2.canonicity_nat' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms canonicity_nat
+
+/--
+info: 'Audit.F2.checker_canonicity_bool' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms checker_canonicity_bool
+
+/--
+info: 'Audit.F2.checker_canonicity_nat' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms checker_canonicity_nat
 
 end Audit.F2

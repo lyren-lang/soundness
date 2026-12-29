@@ -10,6 +10,7 @@ defining a verified F2 prelude (`f2Prelude`) containing:
 - `idEquiv` (index 7) and univalence `ua : (A B : U₀) → Equiv A B → Path U₀ A B` via `Glue` (index 8)
 - Higher inductive types: circle `S1` (index 9), suspension `Susp` (index 10),
   propositional truncation `Trunc` (index 11), and 2-dimensional `Torus` (index 12)
+- `U32` (index 13), distinct discrete type for `u32` numerals
 
 The headline theorem of this module (`le10_to_all`) shows that in *any* well-formed F2
 signature `S` extending `f2Prelude`, a closed proof of `1 ≤ 0` (`le 1 0`) converts to an
@@ -37,21 +38,29 @@ abbrev s1Idx : Nat := 9
 abbrev suspIdx : Nat := 10
 abbrev truncIdx : Nat := 11
 abbrev torusIdx : Nat := 12
+abbrev u32Idx : Nat := 13
 
 def EmptyTy : Tm := .data emptyIdx .tnil
 def UnitTy : Tm := .data unitIdx .tnil
 def BoolTy : Tm := .data boolIdx .tnil
 def NatTy : Tm := .data natIdx .tnil
+def U32Ty : Tm := .data u32Idx .tnil
 
 def unitVal : Tm := .con unitIdx 0 .tnil .tnil []
 def bfalse : Tm := .con boolIdx 0 .tnil .tnil []
 def btrue : Tm := .con boolIdx 1 .tnil .tnil []
 def nzero : Tm := .con natIdx 0 .tnil .tnil []
 def nsucc (n : Tm) : Tm := .con natIdx 1 .tnil (.tcons n .tnil) []
+def u32Zero : Tm := .con u32Idx 0 .tnil .tnil []
+def u32Succ (n : Tm) : Tm := .con u32Idx 1 .tnil (.tcons n .tnil) []
 
 def natLit : Nat → Tm
   | 0 => nzero
   | n + 1 => nsucc (natLit n)
+
+def u32Lit : Nat → Tm
+  | 0 => u32Zero
+  | n + 1 => u32Succ (u32Lit n)
 
 def leApp (x y : Tm) : Tm := .app (.app (.const leIdx) x) y
 
@@ -173,7 +182,13 @@ def torusDecl : DataDecl :=
         ] }
     ] }
 
-/-- The complete F2 prelude signature (13 entries). -/
+def u32Decl : DataDecl :=
+  { level := 0, params := [], ctors := [
+      { args := [], dims := 0, bnd := [] },
+      { args := [.recur], dims := 0, bnd := [] }
+    ] }
+
+/-- The complete F2 prelude signature (14 entries). -/
 def f2Prelude : Sig :=
   [ .data Base.emptySum,         -- 0: Empty
     .data unitDecl,              -- 1: Unit
@@ -187,7 +202,8 @@ def f2Prelude : Sig :=
     .data s1Decl,                -- 9: S1
     .data suspDecl,              -- 10: Susp
     .data truncDecl,             -- 11: Trunc
-    .data torusDecl              -- 12: Torus
+    .data torusDecl,             -- 12: Torus
+    .data u32Decl                -- 13: U32
   ]
 
 /-! ## Verified F2 checker -/

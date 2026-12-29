@@ -73,6 +73,8 @@ private structure TransEnv where
   /-- When `true`, plain `path A a b` maps to cubical `PathP` (for units using `plam`/`papp`
       without `pelim`); when `false`, plain `path A a b` maps to `Id A a b`. -/
   pathAsCubical : Bool := false
+  /-- Dedicated opaque `Usage` data type index when the unit mentions `usage` (tag 35). -/
+  usageIdx : Option Nat := none
 
 /-! ## Pre-scan for path mode (`Id` vs `PathP`) -/
 
@@ -316,7 +318,10 @@ private partial def transTerm (env : TransEnv) (ctx : Ctx) (kinds : List VarKind
   | .u32 => pure .u32
   | .bool => pure .bool
   | .nat => pure .nat
-  | .usage => noRule "usage type is outside F1"
+  | .usage =>
+    match env.usageIdx with
+    | some idx => pure (.data idx .tnil)
+    | none => noRule "usage type is outside F1"
   | .tt => pure .btrue
   | .ff => pure .bfalse
   | .num n true => pure (.natLit n)
@@ -616,8 +621,11 @@ def translateDumpM (d : Dump) : M F1.Sig := do
     if obliged != (r.obligation != 0) || (obliged && r.obligation != r.tag) then
       fail s!"the record at {r.addr} has a wrong obligation"
   let pathAsCubical ← prescanDump d
-  let mut env : TransEnv := { pathAsCubical }
-  let mut sig : F1.Sig := []
+  let hasUsage := d.recs.any (·.tag == 35)
+  let mut sig : F1.Sig :=
+    if hasUsage then [.dataDecl { level := 0, params := [], ctors := [{ nonRec := [], numRec := 0 }] }]
+    else []
+  let mut env : TransEnv := { pathAsCubical, usageIdx := if hasUsage then some 0 else none }
   for r in d.recs do
     match r.tag with
     | 31 =>
