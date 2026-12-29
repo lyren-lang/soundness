@@ -17,10 +17,14 @@ open KubusCore.Meta
 
 /-! ## Checker context and result types -/
 
-/-- A well-formed checker context bundling `Wf S Ψ Φ Γ` and `Φ.Scoped Ψ`. -/
+/-- A well-formed checker context bundling `Wf S Ψ Φ Γ`, `Φ.Scoped Ψ`, and the cached
+    universe level of every variable in `Γ` (so `.var` inference is O(1) and fuel-free). -/
 structure KCtx (S : Sig) (Ψ : Nat) (Φ : I) (Γ : Ctx) : Type where
   wf : Wf S Ψ Φ Γ
   hΦ : Φ.Scoped Ψ
+  lvls : List Nat
+  hlvls : ∀ x A, Γ.lookup x = some A →
+    ∃ l, lvls[x]? = some l ∧ l ≤ maxLevel ∧ HasTy S Ψ Φ Γ A (.univ l)
 
 /-- Either a small type `A : U_l` (`l ≤ maxLevel`) or the top universe `U_maxLevel`. -/
 inductive TyOrTop (S : Sig) (Ψ : Nat) (Φ : I) (Γ : Ctx) : Tm → Type
@@ -386,18 +390,117 @@ theorem wf_dshift {S Ψ Φ Γ} : Wf S Ψ Φ Γ → Wf S (Ψ + 1) Φ.shift Γ.dsh
   | .nil h => .nil (scoped_shift h)
   | .cons hA => .cons (.dwk hA)
 
-def KCtx.empty {S : Sig} : KCtx S 0 .one [] := ⟨.nil trivial, trivial⟩
+private theorem i_ren_ren (r : I) (d1 d2 : Nat → Nat) :
+    (r.ren d1).ren d2 = r.ren (fun k => d2 (d1 k)) :=
+  i_subst_ren r d1 (fun i => .var (d2 i))
 
-def KCtx.ext {S Ψ Φ Γ A l} (E : KCtx S Ψ Φ Γ) (hA : HasTy S Ψ Φ Γ A (.univ l)) :
-    KCtx S Ψ Φ (A :: Γ) :=
-  ⟨.cons hA, E.hΦ⟩
+private theorem upRen_comp (r1 r2 : Nat → Nat) :
+    (fun k => Tm.upRen r2 (Tm.upRen r1 k)) = Tm.upRen (fun k => r2 (r1 k)) := by
+  funext k; cases k <;> rfl
+
+mutual
+
+private theorem tm_ren_ren : ∀ (t : Tm) (r1 d1 r2 d2 : Nat → Nat),
+    (t.ren r1 d1).ren r2 d2 = t.ren (fun k => r2 (r1 k)) (fun k => d2 (d1 k))
+  | .var _, _, _, _, _ | .const _, _, _, _, _ | .univ _, _, _, _, _ | .abort, _, _, _, _
+  | .nat, _, _, _, _ | .natLit _, _, _, _, _ | .bool, _, _, _, _ | .btrue, _, _, _, _
+  | .bfalse, _, _, _, _ | .u32, _, _, _, _ | .u32Lit _, _, _, _, _ => rfl
+  | .pi A B, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren A, tm_ren_ren B, upRen_comp]
+  | .lam A t, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren A, tm_ren_ren t, upRen_comp]
+  | .app f a, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren f, tm_ren_ren a]
+  | .sigma A B, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren A, tm_ren_ren B, upRen_comp]
+  | .pair a b, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren a, tm_ren_ren b]
+  | .fst p, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren p]
+  | .snd p, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren p]
+  | .path A a b, r1, d1, r2, d2 => by
+      simp [Tm.ren, tm_ren_ren A, tm_ren_ren a, tm_ren_ren b, upRen_comp]
+  | .plam t, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren t, upRen_comp]
+  | .papp p s, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren p, i_ren_ren]
+  | .ipi A, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren A, upRen_comp]
+  | .split φ t ψ u, r1, d1, r2, d2 => by
+      simp [Tm.ren, i_ren_ren, tm_ren_ren t, tm_ren_ren u]
+  | .transp A φ a, r1, d1, r2, d2 => by
+      simp [Tm.ren, tm_ren_ren A, i_ren_ren, tm_ren_ren a, upRen_comp]
+  | .hcomp A φ u a, r1, d1, r2, d2 => by
+      simp [Tm.ren, tm_ren_ren A, i_ren_ren, tm_ren_ren u, tm_ren_ren a, upRen_comp]
+  | .natAdd x y, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren x, tm_ren_ren y]
+  | .natMul x y, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren x, tm_ren_ren y]
+  | .natElim P z s n, r1, d1, r2, d2 => by
+      simp [Tm.ren, tm_ren_ren P, tm_ren_ren z, tm_ren_ren s, tm_ren_ren n]
+  | .le x y, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren x, tm_ren_ren y]
+  | .leRefl x y, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren x, tm_ren_ren y]
+  | .leBound x y p, r1, d1, r2, d2 => by
+      simp [Tm.ren, tm_ren_ren x, tm_ren_ren y, tm_ren_ren p]
+  | .leAdd p q, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren p, tm_ren_ren q]
+  | .leMul p q, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren p, tm_ren_ren q]
+  | .leScale n p, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren n, tm_ren_ren p]
+  | .leRefute p A, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren p, tm_ren_ren A]
+  | .boolElim P t f b, r1, d1, r2, d2 => by
+      simp [Tm.ren, tm_ren_ren P, tm_ren_ren t, tm_ren_ren f, tm_ren_ren b]
+  | .idTy A a b, r1, d1, r2, d2 => by
+      simp [Tm.ren, tm_ren_ren A, tm_ren_ren a, tm_ren_ren b]
+  | .idRefl A a, r1, d1, r2, d2 => by simp [Tm.ren, tm_ren_ren A, tm_ren_ren a]
+  | .idElim A a P d' b p, r1, d1, r2, d2 => by
+      simp [Tm.ren, tm_ren_ren A, tm_ren_ren a, tm_ren_ren P,
+        tm_ren_ren d', tm_ren_ren b, tm_ren_ren p]
+  | .data k ps, r1, d1, r2, d2 => by simp [Tm.ren, tmlist_ren_ren ps]
+  | .ctor k c ps args, r1, d1, r2, d2 => by
+      simp [Tm.ren, tmlist_ren_ren ps, tmlist_ren_ren args]
+  | .dataElim k ps P ms t, r1, d1, r2, d2 => by
+      simp [Tm.ren, tmlist_ren_ren ps, tm_ren_ren P, tmlist_ren_ren ms, tm_ren_ren t]
+
+private theorem tmlist_ren_ren : ∀ (xs : TmList) (r1 d1 r2 d2 : Nat → Nat),
+    Tm.renList r2 d2 (Tm.renList r1 d1 xs) =
+      Tm.renList (fun k => r2 (r1 k)) (fun k => d2 (d1 k)) xs
+  | .tnil, _, _, _, _ => rfl
+  | .tcons hd tl, r1, d1, r2, d2 => by
+      simp [Tm.renList, tm_ren_ren hd, tmlist_ren_ren tl]
+
+end
+
+private theorem tm_dshift_shift (t : Tm) : t.dshift.shift = t.shift.dshift := by
+  simp only [Tm.dshift, Tm.shift, tm_ren_ren]; rfl
+
+private theorem lookup_dshift : ∀ (Γ : Ctx) (x : Nat) (A : Tm),
+    Γ.dshift.lookup x = some A → ∃ B, Γ.lookup x = some B ∧ A = B.dshift
+  | [], _, _, h => by cases h
+  | B :: _, 0, A, h => by
+    simp only [Ctx.dshift, List.map, Ctx.lookup, Option.some.injEq] at h
+    exact ⟨B.shift, rfl, h.symm.trans (tm_dshift_shift B)⟩
+  | _ :: Γ, x + 1, A, h => by
+    simp only [Ctx.dshift, List.map, Ctx.lookup, Option.map_eq_some_iff] at h
+    obtain ⟨A', hA', rfl⟩ := h
+    obtain ⟨B, hB, rfl⟩ := lookup_dshift Γ x A' hA'
+    exact ⟨B.shift, by simp [Ctx.lookup, hB], tm_dshift_shift B⟩
+
+def KCtx.empty {S : Sig} : KCtx S 0 .one [] :=
+  ⟨.nil trivial, trivial, [], fun _ _ h => by cases h⟩
+
+def KCtx.ext {S Ψ Φ Γ A l} (E : KCtx S Ψ Φ Γ) (hl : l ≤ maxLevel)
+    (hA : HasTy S Ψ Φ Γ A (.univ l)) : KCtx S Ψ Φ (A :: Γ) :=
+  ⟨.cons hA, E.hΦ, l :: E.lvls, fun x T hx => by
+    cases x with
+    | zero =>
+      simp only [Ctx.lookup, Option.some.injEq] at hx
+      subst hx
+      exact ⟨l, rfl, hl, .wk hA hA⟩
+    | succ x =>
+      simp only [Ctx.lookup, Option.map_eq_some_iff] at hx
+      obtain ⟨T', hT', rfl⟩ := hx
+      obtain ⟨l', hl', hle', hty'⟩ := E.hlvls x T' hT'
+      exact ⟨l', hl', hle', .wk hty' hA⟩⟩
 
 def KCtx.restrict {S Ψ Φ Φ' Γ} (E : KCtx S Ψ Φ Γ)
     (hΦ' : Φ'.Scoped Ψ) (hent : I.Entails Φ' Φ) : KCtx S Ψ Φ' Γ :=
-  ⟨wf_restrict hΦ' hent E.wf, hΦ'⟩
+  ⟨wf_restrict hΦ' hent E.wf, hΦ', E.lvls, fun x A hx => by
+    obtain ⟨l, hl, hle, hty⟩ := E.hlvls x A hx
+    exact ⟨l, hl, hle, .restrict hΦ' hent hty⟩⟩
 
 def KCtx.dshift {S Ψ Φ Γ} (E : KCtx S Ψ Φ Γ) : KCtx S (Ψ + 1) Φ.shift Γ.dshift :=
-  ⟨wf_dshift E.wf, scoped_shift E.hΦ⟩
+  ⟨wf_dshift E.wf, scoped_shift E.hΦ, E.lvls, fun x A hx => by
+    obtain ⟨B, hB, rfl⟩ := lookup_dshift Γ x A hx
+    obtain ⟨l, hl, hle, hty⟩ := E.hlvls x B hB
+    exact ⟨l, hl, hle, .dwk hty⟩⟩
 
 def TyOrTop.restrict {S Ψ Φ Φ' Γ A} (hΦ' : Φ'.Scoped Ψ) (hent : I.Entails Φ' Φ) :
     TyOrTop S Ψ Φ Γ A → TyOrTop S Ψ Φ' Γ A
@@ -422,6 +525,9 @@ structure Ops (S : Sig) where
   whnf : ∀ {Ψ Φ Γ t A}, KCtx S Ψ Φ Γ → HasTy S Ψ Φ Γ t A →
     Except String (Red S Ψ Φ Γ t A)
   conv : ∀ {Ψ Φ Γ t u A}, KCtx S Ψ Φ Γ → TyOrTop S Ψ Φ Γ A →
+    HasTy S Ψ Φ Γ t A → HasTy S Ψ Φ Γ u A →
+    Except String (PLift (EqTm S Ψ Φ Γ t u A))
+  convNe : ∀ {Ψ Φ Γ t u A}, KCtx S Ψ Φ Γ → TyOrTop S Ψ Φ Γ A →
     HasTy S Ψ Φ Γ t A → HasTy S Ψ Φ Γ u A →
     Except String (PLift (EqTm S Ψ Φ Γ t u A))
   convTy : ∀ {Ψ Φ Γ A B}, KCtx S Ψ Φ Γ → TyOrTop S Ψ Φ Γ A → TyOrTop S Ψ Φ Γ B →
@@ -741,9 +847,9 @@ def whnfStep {S Ψ Φ Γ t A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
         match whnfTy ops E infP.hty with
         | .ok rP =>
           match rP.ty, rP.hty, rP.eq with
-          | .path D a b, .small hl hPath, heqP =>
+          | .path D a b, .small (l := l) hl hPath, heqP =>
             let hpP : HasTy S Ψ Φ Γ p (.path D a b) := heqP.convTy infP.htm
-            let hDr : HasTy S Ψ Φ Γ (D.dinst r) (.univ _) := .dinst (.pathLine hPath) hr
+            let hDr : HasTy S Ψ Φ Γ (D.dinst r) (.univ l) := .dinst (.pathLine hPath) hr
             match mkCastEq ops E (.small hl hDr) with
             | some ⟨cTy⟩ =>
               match r, hr, h, cTy with
@@ -758,17 +864,52 @@ def whnfStep {S Ψ Φ Γ t A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
                 | .ok r2 => .ok ⟨r2.tm, .trans e1 r2.eq⟩
                 | .error _ => .ok ⟨b, e1⟩
               | r, hr, h, cTy =>
-                match ops.whnf E hpP with
-                | .ok rp =>
-                  let ePapp := cTy.castEq (.papp rp.eq hr hr (I_eq_refl r))
-                  match rp.tm, ePapp with
-                  | .plam body, ePapp =>
-                    let eBeta := EqTm.trans ePapp (.pathBeta (.eqR ePapp))
-                    match ops.whnf E (.eqR eBeta) with
-                    | .ok r2 => .ok ⟨r2.tm, .trans eBeta r2.eq⟩
-                    | .error _ => .ok ⟨body.dinst r, eBeta⟩
-                  | _, ePapp => .ok ⟨_, ePapp⟩
-                | .error _ => .ok ⟨_, .refl h⟩
+                let endStep : Option (Red S Ψ Φ Γ (.papp p r) A) :=
+                  if hlt : l + 1 ≤ maxLevel then
+                    let hIpiU : HasTy S Ψ Φ Γ (.ipi (.univ l)) (.univ (l + 1)) :=
+                      .ipi E.wf (.univ hlt (wf_dshift E.wf))
+                    let hLamD : HasTy S Ψ Φ Γ (.plam D) (.ipi (.univ l)) :=
+                      .ilam hIpiU (.pathLine hPath)
+                    match checkIEq hr (s := .zero) trivial with
+                    | some ⟨heq0⟩ =>
+                      let eIapp : EqTm S Ψ Φ Γ (.papp (.plam D) .zero) (.papp (.plam D) r) (.univ l) :=
+                        .iapp (.refl hLamD) trivial hr (fun ρ => (heq0 ρ).symm)
+                      let eD : EqTm S Ψ Φ Γ (D.dinst .zero) (D.dinst r) (.univ l) :=
+                        .trans (.symm (.pathBeta (.eqL eIapp))) (.trans eIapp (.pathBeta (.eqR eIapp)))
+                      let e0 : EqTm S Ψ Φ Γ (.papp p r) a A :=
+                        .trans (cTy.castEq (.papp (r' := .zero) (.refl hpP) hr trivial heq0))
+                          (cTy.castEq (.conv (.pathZero hpP) eD))
+                      some ⟨a, e0⟩
+                    | none =>
+                      match checkIEq hr (s := .one) trivial with
+                      | some ⟨heq1⟩ =>
+                        let eIapp : EqTm S Ψ Φ Γ (.papp (.plam D) .one) (.papp (.plam D) r) (.univ l) :=
+                          .iapp (.refl hLamD) trivial hr (fun ρ => (heq1 ρ).symm)
+                        let eD : EqTm S Ψ Φ Γ (D.dinst .one) (D.dinst r) (.univ l) :=
+                          .trans (.symm (.pathBeta (.eqL eIapp))) (.trans eIapp (.pathBeta (.eqR eIapp)))
+                        let e1 : EqTm S Ψ Φ Γ (.papp p r) b A :=
+                          .trans (cTy.castEq (.papp (r' := .one) (.refl hpP) hr trivial heq1))
+                            (cTy.castEq (.conv (.pathOne hpP) eD))
+                        some ⟨b, e1⟩
+                      | none => none
+                  else none
+                match endStep with
+                | some rEnd =>
+                  match ops.whnf E (.eqR rEnd.eq) with
+                  | .ok r2 => .ok ⟨r2.tm, .trans rEnd.eq r2.eq⟩
+                  | .error _ => .ok rEnd
+                | none =>
+                  match ops.whnf E hpP with
+                  | .ok rp =>
+                    let ePapp := cTy.castEq (.papp rp.eq hr hr (I_eq_refl r))
+                    match rp.tm, ePapp with
+                    | .plam body, ePapp =>
+                      let eBeta := EqTm.trans ePapp (.pathBeta (.eqR ePapp))
+                      match ops.whnf E (.eqR eBeta) with
+                      | .ok r2 => .ok ⟨r2.tm, .trans eBeta r2.eq⟩
+                      | .error _ => .ok ⟨body.dinst r, eBeta⟩
+                    | _, ePapp => .ok ⟨_, ePapp⟩
+                  | .error _ => .ok ⟨_, .refl h⟩
             | none => .ok ⟨_, .refl h⟩
           | .ipi D, .small hl hIpi, heqI =>
             let hpI : HasTy S Ψ Φ Γ p (.ipi D) := heqI.convTy infP.htm
@@ -1149,6 +1290,19 @@ where
 
 /-! ## Conversion (`convStep`, `convNeStep`, `convTyStep`) -/
 
+private def castEqTo {S Ψ Φ Γ T A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
+    (hT : TyOrTop S Ψ Φ Γ T) (hA : TyOrTop S Ψ Φ Γ A) :
+    Except String (PLift (CastTy S Ψ Φ Γ T A)) :=
+  match T, A with
+  | .univ l1, .univ l2 =>
+    if hle : l1 ≤ l2 then
+      if hmax : l2 ≤ maxLevel then .ok ⟨.cumul hle hmax⟩
+      else .error "universe level exceeds maxLevel"
+    else .error "universe level mismatch"
+  | _, _ => do
+    let ⟨eTy⟩ ← ops.convTy E hT hA
+    return ⟨.tyEq eTy⟩
+
 /-- Structural comparison of neutral and canonical terms after WHNF. -/
 def convStruct {S Ψ Φ Γ A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
     (hA : TyOrTop S Ψ Φ Γ A) {t u : Tm}
@@ -1167,7 +1321,7 @@ def convStruct {S Ψ Φ Γ A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
         let hA1 := HasTy.piDom h1
         let hA2 := HasTy.piDom h2
         let ⟨eA⟩ ← ops.conv E hUl hA1 hA2
-        let E1 := E.ext hA1
+        let E1 := E.ext hl hA1
         let hUl1 := TyOrTop.ofUniv E1 hl
         let hB1 := HasTy.piCod h1
         let hB2 := HasTy.ctxConv (HasTy.piCod h2) (.symm eA)
@@ -1183,7 +1337,7 @@ def convStruct {S Ψ Φ Γ A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
         let hA1 := HasTy.sigmaDom h1
         let hA2 := HasTy.sigmaDom h2
         let ⟨eA⟩ ← ops.conv E hUl hA1 hA2
-        let E1 := E.ext hA1
+        let E1 := E.ext hl hA1
         let hUl1 := TyOrTop.ofUniv E1 hl
         let hB1 := HasTy.sigmaCod h1
         let hB2 := HasTy.ctxConv (HasTy.sigmaCod h2) (.symm eA)
@@ -1265,14 +1419,14 @@ def convStruct {S Ψ Φ Γ A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
     | .pi D B, .small hl hPi, heqPi =>
       let hf1 : HasTy S Ψ Φ Γ f1 (.pi D B) := heqPi.convTy inf1.htm
       let ⟨hf2⟩ ← ops.check E f2 (.pi D B) (.small hl hPi)
-      let ⟨ef⟩ ← ops.conv E (.small hl hPi) hf1 hf2
+      let ⟨ef⟩ ← ops.convNe E (.small hl hPi) hf1 hf2
       let hDTy : TyOrTop S Ψ Φ Γ D := .small hl (.piDom hPi)
       let ⟨ha1⟩ ← ops.check E a1 D hDTy
       let ⟨ha2⟩ ← ops.check E a2 D hDTy
       let ⟨ea⟩ ← ops.conv E hDTy ha1 ha2
       let hBa : HasTy S Ψ Φ Γ (B.inst a1) (.univ _) := .inst (.piCod hPi) ha1
-      let ⟨eTy⟩ ← ops.convTy E (.small hl hBa) hA
-      return ⟨eTy.convEq (.app ef ea)⟩
+      let ⟨cTy⟩ ← castEqTo ops E (.small hl hBa) hA
+      return ⟨cTy.castEq (.app ef ea)⟩
     | _, _, _ => .error "app neutral conversion: head not a Pi"
   | .fst p1, .fst p2 =>
     let inf1 ← ops.infer E p1
@@ -1281,9 +1435,9 @@ def convStruct {S Ψ Φ Γ A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
     | .sigma D B, .small hl hSg, heqSg =>
       let hp1 : HasTy S Ψ Φ Γ p1 (.sigma D B) := heqSg.convTy inf1.htm
       let ⟨hp2⟩ ← ops.check E p2 (.sigma D B) (.small hl hSg)
-      let ⟨ep⟩ ← ops.conv E (.small hl hSg) hp1 hp2
-      let ⟨eTy⟩ ← ops.convTy E (.small hl (.sigmaDom hSg)) hA
-      return ⟨eTy.convEq (.fst ep)⟩
+      let ⟨ep⟩ ← ops.convNe E (.small hl hSg) hp1 hp2
+      let ⟨cTy⟩ ← castEqTo ops E (.small hl (.sigmaDom hSg)) hA
+      return ⟨cTy.castEq (.fst ep)⟩
     | _, _, _ => .error "fst neutral conversion: head not a Sigma"
   | .snd p1, .snd p2 =>
     let inf1 ← ops.infer E p1
@@ -1292,10 +1446,10 @@ def convStruct {S Ψ Φ Γ A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
     | .sigma D B, .small hl hSg, heqSg =>
       let hp1 : HasTy S Ψ Φ Γ p1 (.sigma D B) := heqSg.convTy inf1.htm
       let ⟨hp2⟩ ← ops.check E p2 (.sigma D B) (.small hl hSg)
-      let ⟨ep⟩ ← ops.conv E (.small hl hSg) hp1 hp2
+      let ⟨ep⟩ ← ops.convNe E (.small hl hSg) hp1 hp2
       let hBfst : HasTy S Ψ Φ Γ (B.inst (.fst p1)) (.univ _) := .inst (.sigmaCod hSg) (.fst hp1)
-      let ⟨eTy⟩ ← ops.convTy E (.small hl hBfst) hA
-      return ⟨eTy.convEq (.snd ep)⟩
+      let ⟨cTy⟩ ← castEqTo ops E (.small hl hBfst) hA
+      return ⟨cTy.castEq (.snd ep)⟩
     | _, _, _ => .error "snd neutral conversion: head not a Sigma"
   | .papp p1 r1, .papp p2 r2 =>
     let ⟨hr1⟩ ← checkIScoped Ψ r1
@@ -1309,17 +1463,17 @@ def convStruct {S Ψ Φ Γ A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
       | .path D a b, .small hl hPath, heqP =>
         let hp1 : HasTy S Ψ Φ Γ p1 (.path D a b) := heqP.convTy inf1.htm
         let ⟨hp2⟩ ← ops.check E p2 (.path D a b) (.small hl hPath)
-        let ⟨ep⟩ ← ops.conv E (.small hl hPath) hp1 hp2
+        let ⟨ep⟩ ← ops.convNe E (.small hl hPath) hp1 hp2
         let hDr : HasTy S Ψ Φ Γ (D.dinst r1) (.univ _) := .dinst (.pathLine hPath) hr1
-        let ⟨eTy⟩ ← ops.convTy E (.small hl hDr) hA
-        return ⟨eTy.convEq (.papp ep hr1 hr2 er)⟩
+        let ⟨cTy⟩ ← castEqTo ops E (.small hl hDr) hA
+        return ⟨cTy.castEq (.papp ep hr1 hr2 er)⟩
       | .ipi D, .small hl hIpi, heqI =>
         let hp1 : HasTy S Ψ Φ Γ p1 (.ipi D) := heqI.convTy inf1.htm
         let ⟨hp2⟩ ← ops.check E p2 (.ipi D) (.small hl hIpi)
-        let ⟨ep⟩ ← ops.conv E (.small hl hIpi) hp1 hp2
+        let ⟨ep⟩ ← ops.convNe E (.small hl hIpi) hp1 hp2
         let hDr : HasTy S Ψ Φ Γ (D.dinst r1) (.univ _) := .dinst (.ipiBody hIpi) hr1
-        let ⟨eTy⟩ ← ops.convTy E (.small hl hDr) hA
-        return ⟨eTy.convEq (.iapp ep hr1 hr2 er)⟩
+        let ⟨cTy⟩ ← castEqTo ops E (.small hl hDr) hA
+        return ⟨cTy.castEq (.iapp ep hr1 hr2 er)⟩
       | _, _, _ => .error "papp neutral conversion: head not Path/IPi"
   | .natAdd x1 y1, .natAdd x2 y2 =>
     let natTy : TyOrTop S Ψ Φ Γ .nat := .small (by decide) (.nat E.wf)
@@ -1371,8 +1525,8 @@ def convStruct {S Ψ Φ Γ A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
         let ⟨hn1⟩ ← ops.check E n1 .nat natTy
         let ⟨hn2⟩ ← ops.check E n2 .nat natTy
         let ⟨en⟩ ← ops.conv E natTy hn1 hn2
-        let ⟨eTy⟩ ← ops.convTy E (.small hl (.app hP1 hn1)) hA
-        return ⟨eTy.convEq (.natElim eP ez es en)⟩
+        let ⟨cTy⟩ ← castEqTo ops E (.small hl (.app hP1 hn1)) hA
+        return ⟨cTy.castEq (.natElim eP ez es en)⟩
       else .error "natElim conversion: level overflow"
     | _, _, _ => .error "natElim conversion: motive not nat -> U_l"
   | .boolElim P1 t1 f1 b1, .boolElim P2 t2 f2 b2 =>
@@ -1396,8 +1550,8 @@ def convStruct {S Ψ Φ Γ A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
         let ⟨hb1⟩ ← ops.check E b1 .bool boolTy
         let ⟨hb2⟩ ← ops.check E b2 .bool boolTy
         let ⟨eb⟩ ← ops.conv E boolTy hb1 hb2
-        let ⟨eTy⟩ ← ops.convTy E (.small hl (.app hP1 hb1)) hA
-        return ⟨eTy.convEq (.boolElim eP et ef eb)⟩
+        let ⟨cTy⟩ ← castEqTo ops E (.small hl (.app hP1 hb1)) hA
+        return ⟨cTy.castEq (.boolElim eP et ef eb)⟩
       else .error "boolElim conversion: level overflow"
     | _, _, _ => .error "boolElim conversion: motive not bool -> U_l"
   | .idRefl D1 a1, .idRefl D2 a2 =>
@@ -1461,10 +1615,10 @@ def convStruct {S Ψ Φ Γ A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
               let ⟨ht1⟩ ← ops.check E t1 (.data d1 ps1) hD
               let ⟨ht2⟩ ← ops.check E t2 (.data d1 ps1) hD
               let ⟨et⟩ ← ops.conv E hD ht1 ht2
-              let ⟨eTy⟩ ← ops.convTy E (.small hl (.app hP1 ht1)) hA
+              let ⟨cTy⟩ ← castEqTo ops E (.small hl (.app hP1 ht1)) hA
               have ede : EqTm S Ψ Φ Γ (.dataElim d1 ps1 P1 ms1 t1) (.dataElim d2 ps2 P2 ms2 t2) (.app P1 t1) := by
                 rw [← hdEq]; exact EqTm.dataElim hd eps eP ems et
-              return ⟨eTy.convEq ede⟩
+              return ⟨cTy.castEq ede⟩
             else .error "dataElim conversion: level overflow"
           | _ => .error "dataElim conversion: motive not a Pi into universe"
         else .error "dataElim conversion: level overflow"
@@ -1567,7 +1721,7 @@ private def convWhnf {S Ψ Φ Γ t u A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
   match A, hA, ht, hu with
   | .le _ _, _, ht', hu' => pure ⟨.leIrr ht' hu'⟩
   | .pi D B, .small hl hPi, ht', hu' => do
-    let E1 := E.ext (.piDom hPi)
+    let E1 := E.ext hl (.piDom hPi)
     let hv : HasTy S Ψ Φ (D :: Γ) (.var 0) D.shift := .var E1.wf rfl
     let hBt : HasTy S Ψ Φ (D :: Γ) (.app t.shift (.var 0)) B := by
       have h1 := HasTy.app (.wk ht' (.piDom hPi)) hv
@@ -1668,6 +1822,19 @@ def convStep {S Ψ Φ Γ t u A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
   let ⟨e'⟩ ← convWhnf ops E rA.hty (rA.eq.convTy ht) (rA.eq.convTy hu)
   return ⟨rA.eq.symm.convEq e'⟩
 
+/-- Structural neutral-spine conversion without η-expansion (prevents η loops on curried apps). -/
+def convNeStep {S Ψ Φ Γ t u A} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
+    (hA : TyOrTop S Ψ Φ Γ A) (ht : HasTy S Ψ Φ Γ t A) (hu : HasTy S Ψ Φ Γ u A) :
+    Except String (PLift (EqTm S Ψ Φ Γ t u A)) := do
+  if h0 : I.Entails Φ .zero then return ⟨.absurd h0 ht hu⟩
+  if hEq : t = u then return ⟨hEq ▸ .refl ht⟩
+  let rt ← ops.whnf E ht
+  let ru ← ops.whnf E hu
+  if hEq' : rt.tm = ru.tm then
+    return ⟨.trans rt.eq (hEq' ▸ EqTm.symm ru.eq)⟩
+  let ⟨emid⟩ ← convStruct ops E hA (.eqR rt.eq) (.eqR ru.eq)
+  return ⟨.trans rt.eq (.trans emid (.symm ru.eq))⟩
+
 def convTyStep {S Ψ Φ Γ A B} (ops : Ops S) (E : KCtx S Ψ Φ Γ)
     (hA : TyOrTop S Ψ Φ Γ A) (hB : TyOrTop S Ψ Φ Γ B) :
     Except String (PLift (TyEq S Ψ Φ Γ A B)) := do
@@ -1691,13 +1858,13 @@ def inferStep {S Ψ Φ Γ} (ops : Ops S) (E : KCtx S Ψ Φ Γ) (t : Tm) :
   | .var x =>
     match hx : Γ.lookup x with
     | some A =>
-      -- Lookup type is well-formed because `Γ` is well-formed
-      match ops.inferTy E A with
-      | .ok iA => return ⟨A, .small iA.hle iA.htm, .var E.wf hx⟩
-      | .error _ =>
-        if htop : A = .univ maxLevel then
-          return ⟨A, htop ▸ .top E.wf, .var E.wf hx⟩
-        else .error "context variable type ill-formed"
+      match hlv : E.lvls[x]? with
+      | some l =>
+        have hspec : l ≤ maxLevel ∧ HasTy S Ψ Φ Γ A (.univ l) := by
+          obtain ⟨l', hl', hle, hty⟩ := E.hlvls x A hx
+          rw [hlv] at hl'; cases hl'; exact ⟨hle, hty⟩
+        return ⟨A, .small hspec.1 hspec.2, .var E.wf hx⟩
+      | none => .error "context variable level missing"
     | none => .error s!"unbound variable {x}"
   | .const k =>
     match hk : S[k]? with
@@ -1712,7 +1879,7 @@ def inferStep {S Ψ Φ Γ} (ops : Ops S) (E : KCtx S Ψ Φ Γ) (t : Tm) :
     else .error s!"universe U_{l} has no type (maxLevel = {maxLevel})"
   | .pi A B => do
     let iA ← ops.inferTy E A
-    let iB ← ops.inferTy (E.ext iA.htm) B
+    let iB ← ops.inferTy (E.ext iA.hle iA.htm) B
     let l := max iA.lvl iB.lvl
     have hl : l ≤ maxLevel := Nat.max_le.2 ⟨iA.hle, iB.hle⟩
     let hA' := liftUniv (Nat.le_max_left _ _) hl iA.htm
@@ -1720,7 +1887,7 @@ def inferStep {S Ψ Φ Γ} (ops : Ops S) (E : KCtx S Ψ Φ Γ) (t : Tm) :
     return ⟨.univ l, TyOrTop.ofUniv E hl, .pi hA' hB'⟩
   | .lam A body => do
     let iA ← ops.inferTy E A
-    let infB ← ops.infer (E.ext iA.htm) body
+    let infB ← ops.infer (E.ext iA.hle iA.htm) body
     match infB.ty, infB.hty, infB.htm with
     | tyB, .small hlB hB, htmB =>
       let l := max iA.lvl _
@@ -1741,7 +1908,7 @@ def inferStep {S Ψ Φ Γ} (ops : Ops S) (E : KCtx S Ψ Φ Γ) (t : Tm) :
     | _, _, _ => .error "application of non-function"
   | .sigma A B => do
     let iA ← ops.inferTy E A
-    let iB ← ops.inferTy (E.ext iA.htm) B
+    let iB ← ops.inferTy (E.ext iA.hle iA.htm) B
     let l := max iA.lvl iB.lvl
     have hl : l ≤ maxLevel := Nat.max_le.2 ⟨iA.hle, iB.hle⟩
     return ⟨.univ l, TyOrTop.ofUniv E hl,
@@ -2055,7 +2222,7 @@ def checkStep {S Ψ Φ Γ} (ops : Ops S) (E : KCtx S Ψ Φ Γ) (t A : Tm)
         match eD with
         | .refl _ => .piCod hPi
         | .small _ e => .ctxConv (.piCod hPi) (.symm e)
-      let ⟨hbody⟩ ← ops.check (E.ext iD.htm) body B (.small hl hB)
+      let ⟨hbody⟩ ← ops.check (E.ext iD.hle iD.htm) body B (.small hl hB)
       let l' := max iD.lvl l
       have hl' : l' ≤ maxLevel := Nat.max_le.2 ⟨iD.hle, hl⟩
       let hPiD : HasTy S Ψ Φ Γ (.pi D B) (.univ l') :=
@@ -2140,6 +2307,7 @@ def runOps (S : Sig) : Nat → Ops S
       check := fun _ _ _ _ => .error "out of fuel (check)"
       whnf := fun _ _ => .error "out of fuel (whnf)"
       conv := fun _ _ _ _ => .error "out of fuel (conv)"
+      convNe := fun _ _ _ _ => .error "out of fuel (convNe)"
       convTy := fun _ _ _ => .error "out of fuel (convTy)" }
   | fuel + 1 =>
     let ops := runOps S fuel
@@ -2148,6 +2316,7 @@ def runOps (S : Sig) : Nat → Ops S
       check := checkStep ops
       whnf := whnfStep ops
       conv := convStep ops
+      convNe := convNeStep ops
       convTy := convTyStep ops }
 
 /-! ## Checking telescopes, declarations, and units -/
@@ -2160,7 +2329,7 @@ def checkTele {S : Sig} (ops : Ops S) {Γ : Ctx} (E : KCtx S 0 .one Γ)
     let iT ← ops.inferTy E T
     if hle : iT.lvl ≤ l then
       let hT := liftUniv hle hl iT.htm
-      let ⟨hΔ⟩ ← checkTele ops (E.ext hT) l hl Δ
+      let ⟨hΔ⟩ ← checkTele ops (E.ext hl hT) l hl Δ
       return ⟨.cons hT hΔ⟩
     else .error "telescope type universe exceeds declared level"
 
@@ -2179,9 +2348,44 @@ private theorem wf_pushTele {S : Sig} {Γ : Ctx} {Δ : List Tm} {l : Nat}
   | nil hwf => exact hwf
   | cons _ _ ih => exact ih
 
+private theorem hlvls_pushTele {S : Sig} {Γ : Ctx} {Δ : List Tm} {l : Nat}
+    (hl : l ≤ maxLevel) (lvls : List Nat)
+    (hlv : ∀ x A, Γ.lookup x = some A → ∃ l', lvls[x]? = some l' ∧ l' ≤ maxLevel ∧ HasTy S 0 .one Γ A (.univ l'))
+    (h : WfTele S Γ Δ l) :
+    ∀ x A, (pushTele Γ Δ).lookup x = some A →
+      ∃ l', (List.replicate Δ.length l ++ lvls)[x]? = some l' ∧ l' ≤ maxLevel ∧
+        HasTy S 0 .one (pushTele Γ Δ) A (.univ l') := by
+  induction h generalizing lvls with
+  | nil _ => exact hlv
+  | @cons Γ' T Δ' l hT _ ih =>
+    have hlv' : ∀ x A, Ctx.lookup (T :: Γ') x = some A →
+        ∃ l', (l :: lvls)[x]? = some l' ∧ l' ≤ maxLevel ∧ HasTy S 0 .one (T :: Γ') A (.univ l') := by
+      intro x A hx
+      cases x with
+      | zero =>
+        simp only [Ctx.lookup, Option.some.injEq] at hx; subst hx
+        exact ⟨l, rfl, hl, .wk hT hT⟩
+      | succ x =>
+        simp only [Ctx.lookup, Option.map_eq_some_iff] at hx
+        obtain ⟨B, hB, rfl⟩ := hx
+        obtain ⟨l', hl', hle', hty'⟩ := hlv x B hB
+        exact ⟨l', hl', hle', .wk hty' hT⟩
+    have hres := ih hl (l :: lvls) hlv'
+    have hrep : ∀ n, List.replicate (n + 1) l ++ lvls = List.replicate n l ++ (l :: lvls) := fun n => by
+      induction n with
+      | zero => rfl
+      | succ n ihn =>
+        calc List.replicate (n + 2) l ++ lvls
+            = l :: (List.replicate (n + 1) l ++ lvls) := by simp [List.replicate_succ]
+          _ = l :: (List.replicate n l ++ (l :: lvls)) := by rw [ihn]
+          _ = List.replicate (n + 1) l ++ (l :: lvls) := by simp [List.replicate_succ]
+    simpa [List.length_cons, hrep Δ'.length] using hres
+
 def pushKCtx {S : Sig} {Γ : Ctx} {Δ : List Tm} {l : Nat}
-    (h : WfTele S Γ Δ l) : KCtx S 0 .one (pushTele Γ Δ) :=
-  ⟨wf_pushTele h, trivial⟩
+    (E : KCtx S 0 .one Γ) (hl : l ≤ maxLevel) (h : WfTele S Γ Δ l) :
+    KCtx S 0 .one (pushTele Γ Δ) :=
+  ⟨wf_pushTele h, trivial, List.replicate Δ.length l ++ E.lvls,
+    hlvls_pushTele hl E.lvls E.hlvls h⟩
 
 def checkDecl (fuel : Nat) (S : Sig) (d : Decl) : Except String (PLift (WfDecl S d)) :=
   let ops := runOps S fuel
@@ -2199,7 +2403,7 @@ def checkDecl (fuel : Nat) (S : Sig) (d : Decl) : Except String (PLift (WfDecl S
   | .dataDecl dd =>
     if hlvl : dd.level ≤ maxLevel then do
       let ⟨hp⟩ ← checkTele ops E dd.level hlvl dd.params
-      let Ep := pushKCtx hp
+      let Ep := pushKCtx E hlvl hp
       let ⟨hc⟩ ← checkCtors ops Ep dd.level hlvl dd.ctors
       return ⟨.dataDecl ⟨hlvl, hp, hc⟩⟩
     else .error "data declaration level exceeds maxLevel"

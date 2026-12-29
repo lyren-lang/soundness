@@ -2,10 +2,15 @@ name = "recheck"
 defaultTargets = ["recheck"]
 
 # A second checker for units that the kernel of Lyren has seen. It shares no code with
-# Lyren and none with the proofs in the package above, and it needs no other package.
+# Lyren. In `--f1` mode it translates F1 units into `LyrenSoundness.F1` and runs the
+# verified checker (`LyrenSoundness.F1.checkUnit`) to produce a Lean proof of `WfUnit`.
 [[lean_lib]]
 name = "Recheck"
 
 [[lean_exe]]
 name = "recheck"
 root = "Main"
+
+[[require]]
+name = "lyren-soundness"
+path = ".."
