@@ -52,15 +52,29 @@ recheck=$root/recheck/.lake/build/bin/recheck
 # The name of each file of recheck/tests says what has to become of its records.
 bad=0
 f1_bad=0
+f2_bad=0
 for file in "$root"/recheck/tests/*.rec; do
-    status=0
-    "$recheck" "$file" > /dev/null 2>&1 || status=$?
-    case $(basename "$file") in
+    base=$(basename "$file")
+    case "$base" in
+        f2_accepted_* | f2_rejected_*)
+            case "$base" in
+                f2_accepted_*) want=0 ;;
+                f2_rejected_*) want=1 ;;
+            esac
+            f2_status=0
+            "$recheck" --f2 "$file" > /dev/null 2>&1 || f2_status=$?
+            if [ "$f2_status" != "$want" ]; then
+                f2_bad=$((f2_bad + 1))
+                echo "${file#"$root"/} (--f2): status $f2_status, and its name asks for $want"
+            fi
+            continue ;;
         accepted_*) want=0 ;;
         rejected_*) want=1 ;;
         unreadable_*) want=4 ;;
         *) want=none ;;
     esac
+    status=0
+    "$recheck" "$file" > /dev/null 2>&1 || status=$?
     if [ "$status" != "$want" ]; then
         bad=$((bad + 1))
         echo "${file#"$root"/}: status $status, and its name asks for $want"
@@ -72,8 +86,8 @@ for file in "$root"/recheck/tests/*.rec; do
         echo "${file#"$root"/} (--f1): status $f1_status, and its name asks for $want"
     fi
 done
-echo "fixtures: $(find "$root/recheck/tests" -name '*.rec' | wc -l) files, $bad wrong ($f1_bad wrong in --f1)"
-[ "$bad" -eq 0 ] && [ "$f1_bad" -eq 0 ]
+echo "fixtures: $(find "$root/recheck/tests" -name '*.rec' | wc -l) files, $bad wrong ($f1_bad wrong in --f1, $f2_bad wrong in --f2)"
+[ "$bad" -eq 0 ] && [ "$f1_bad" -eq 0 ] && [ "$f2_bad" -eq 0 ]
 [ -z "$fixtures" ] || exit 0
 
 if [ -n "$keep" ]; then
@@ -176,11 +190,11 @@ while IFS= read -r file; do
                 sort -u | sed "s|^|$name: |" >> "$work/reasons"
             if [ "$kernel" = "kernel accepted" ]; then
                 f2_st=0
-                "$recheck" --f2 "$work/records" > "$work/f2_lines" 2>&1 || f2_st=$?
+                timeout 15 "$recheck" --f2 "$work/records" > "$work/f2_lines" 2>&1 || f2_st=$?
                 case $f2_st in
                     0) f2_ver=$((f2_ver + 1)) ;;
                     2) f2_unsup=$((f2_unsup + 1)) ;;
-                    3) f2_lim=$((f2_lim + 1)) ;;
+                    3 | 124) f2_lim=$((f2_lim + 1)) ;;
                     *)
                         f2_wrong=$((f2_wrong + 1))
                         echo "$name: kernel accepted, but --f2 gave $(tail -n 1 "$work/f2_lines") (status $f2_st)" ;;

@@ -12,16 +12,19 @@ into `LyrenSoundness.F1.Sig` and runs the verified F1 checker
 (`LyrenSoundness.F1.checkUnit`), which produces a Lean proof `WfUnit sig` for every unit
 it accepts (guaranteeing no closed term proves `1 ≤ 0` by `F1.checker_consistent`).
 The translation itself is untrusted: `F1.checkUnit` verifies the translated unit from
-scratch. Units using features outside F1 (level polymorphism, effect rows, `usage`,
+scratch. Units using features outside F1 (level polymorphism, effect rows,
 indexed/mutual/paired/higher-order sums, `maxLevel > 4`, or sum parameters in a larger
-universe than the sum) are reported as `f1 unsupported` (exit 2).
+universe than the sum) are reported as `f1 unsupported` (exit 2). (`usage` types are
+translated to an opaque `Usage : U₀` data type, since usage annotations only restrict
+acceptance.)
 
 **With `--f2`**, [F2Bridge.lean](Recheck/F2Bridge.lean) translates exported units using
-`Glue`, `ua`, `unglue`, `hcompU`, and higher inductive types into `LyrenSoundness.F2`
-(`KubusCore.Sig` extending `f2Prelude`) and runs `LyrenSoundness.F2.checkUnit`
-(`KubusCore.Kernel.checkSig`), which produces a Lean proof `WfSig (f2Prelude ++ decls)`
-for every unit it accepts (guaranteeing no closed term proves `1 ≤ 0` in Kubus's cubical
-sets model by `Audit.F2.checker_consistent`).
+`Glue`, `ua`, `unglue`, `hcompU`, higher inductive types, `pelim` (via CCHM `transp` along
+singleton contraction), and `u32` into `LyrenSoundness.F2` (`KubusCore.Sig` extending
+`f2Prelude`) and runs `LyrenSoundness.F2.checkUnit` (`KubusCore.Kernel.checkSig`), which
+produces a Lean proof `WfSig (f2Prelude ++ decls)` for every unit it accepts (guaranteeing
+no closed term proves `1 ≤ 0` and `Bool`/`Nat` canonicity in Kubus's cubical sets model by
+`Audit.F2.checker_consistent`, `checker_canonicity_bool`, and `checker_canonicity_nat`).
 
 For multi-module units, [assemble.py](assemble.py) resolves `let env.std.*` and sibling
 imports into the joined unit text with `let env.module := ...` headers before passing it
@@ -165,10 +168,11 @@ kernel alone rejects, it finds out why. It takes the saved calls out and asks th
 again. It gives the record a tag that this checker does not know, to see whether the
 record is read here at all. What is left is listed.
 
-[tests/](tests) holds 19 fixtures (including 10 rule-targeted rejections such as
-`rejected_sum_negative_occurrence.rec`, `rejected_order_does_not_follow.rec`,
-`rejected_refuted_order_holds.rec`, and `rejected_proj_index_out_of_range.rec`). The name
-of each file says what has to become of it.
+[tests/](tests) holds 22 fixtures (19 F1/core fixtures including 10 rule-targeted
+rejections such as `rejected_sum_negative_occurrence.rec`, `rejected_order_does_not_follow.rec`,
+`rejected_refuted_order_holds.rec`, and `rejected_proj_index_out_of_range.rec`, plus 3 F2
+Glue/HIT fixtures `f2_accepted_circle.rec`, `f2_accepted_ua.rec`, and
+`f2_rejected_type_as_value.rec`). The name of each file says what has to become of it.
 
 ## Verdicts
 
