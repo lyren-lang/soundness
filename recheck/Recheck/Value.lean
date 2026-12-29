@@ -135,6 +135,9 @@ inductive Head where
   | natrec (motive zero step number : Val)
   /-- A transport that stays. -/
   | tr (line : Clo) (face : Dim) (x : Val)
+  /-- An element of any type from a proof of what cannot hold. It never computes, so a
+  call, a component or a point of it stays too. -/
+  | refuted (motive proof : Val)
   /-- A composition that stays. Each side has its face and its point at the dimension of
   the tube. -/
   | comp (a : Val) (sides : List (Dim × Clo)) (x : Val)
@@ -165,7 +168,6 @@ inductive Val where
   | bound (order : Val) (given : Option Val)
   | joint (a b : Val)
   | scaled (a b : Val)
-  | refuted (motive proof : Val)
 
 inductive Frame where
   | app (a : Val)
@@ -315,7 +317,11 @@ def fresh (k : Nat) (dom : Val) : Val :=
   match dom with
   | .levelTy => .lvl (.ofVar k)
   | .dimTy => .dim (.var k)
+  | .order x y => .bound (.order x y) (some (.neu (.var k) []))
   | _ => .neu (.var k) []
+
+/-- Fresh variable for conversion (identical to `fresh`). -/
+def freshConv (k : Nat) (dom : Val) : Val := fresh k dom
 
 def evalLvl (env : List Val) : Lvl → M SLvl
   | .const n => pure (.ofConst n)
@@ -416,7 +422,7 @@ partial def eval (env : List Val) (t : Term) : M Val := nest do
     pure (.bound (← eval env o) given)
   | .joint a b => pure (.joint (← eval env a) (← eval env b))
   | .scaled a b => pure (.scaled (← eval env a) (← eval env b))
-  | .refuted m q => pure (.refuted (← eval env m) (← eval env q))
+  | .refuted m q => pure (.neu (.refuted (← eval env m) (← eval env q)) [])
   | .natrec m z st n => do vNatRec (← eval env m) (← eval env z) (← eval env st) (← eval env n)
 
 partial def Clo.inst (c : Clo) (v : Val) : M Val :=
@@ -822,17 +828,17 @@ partial def conv (k : Nat) (x y : Val) : M Bool := nest do
   | .pi s d c, .pi s' d' c' =>
     if s != s' then return false
     if !(← conv k d d') then return false
-    let v := fresh k d
+    let v := freshConv k d
     conv (k + 1) (← c.inst v) (← c'.inst v)
   | .sig _ d c, .sig _ d' c' =>
     if !(← conv k d d') then return false
-    let v := fresh k d
+    let v := freshConv k d
     conv (k + 1) (← c.inst v) (← c'.inst v)
   | .pirow d c row, .pirow d' c' row' =>
     -- `same_codomain`: two rows are one if each entry of either has its like in the
     -- other one. Where each row has one failure, their types are compared once.
     if !(← conv k d d') then return false
-    let v := fresh k d
+    let v := freshConv k d
     if !(← conv (k + 1) (← c.inst v) (← c'.inst v)) then return false
     let failures := fun (r : List (Nat × Option Clo)) => (r.filter (·.2.isSome)).length
     let within := fun (r other : List (Nat × Option Clo)) (compared : Bool) => do
@@ -851,20 +857,49 @@ partial def conv (k : Nat) (x y : Val) : M Bool := nest do
     within row' row (failures row + failures row' == 2)
   | .lam d b, .lam d' b' =>
     if !(← conv k d d') then return false
-    let v := fresh k d
+    let v := freshConv k d
     conv (k + 1) (← b.inst v) (← b'.inst v)
   | .lam d b, f =>
-    let v := fresh k d
+    let v := freshConv k d
     conv (k + 1) (← b.inst v) (← vApp f v)
   | f, .lam d b =>
-    let v := fresh k d
+    let v := freshConv k d
     conv (k + 1) (← vApp f v) (← b.inst v)
   | .pair a b ty, .pair a' b' ty' =>
-    pure ((← conv k ty ty') && (← conv k a a') && (← conv k b b'))
-  | .pair a b _, .neu h sp =>
-    pure ((← conv k a (← vProj (.neu h sp) 0)) && (← conv k b (← vProj (.neu h sp) 1)))
-  | .neu h sp, .pair a b _ =>
-    pure ((← conv k (← vProj (.neu h sp) 0) a) && (← conv k (← vProj (.neu h sp) 1) b))
+    if !(← conv k ty ty') || !(← conv k a a') then return false
+    match ty with
+    | .sig _ _ cod =>
+      match (← cod.inst a) with
+      | .order x y =>
+        match b, b' with
+        | .bound o _, .bound o' _ => conv k o o'
+        | .bound o _, _ => conv k o (.order x y)
+        | _, .bound o' _ => conv k o' (.order x y)
+        | _, _ => pure true
+      | _ => conv k b b'
+    | _ => conv k b b'
+  | .pair a b ty, .neu h sp =>
+    if !(← conv k a (← vProj (.neu h sp) 0)) then return false
+    match ty with
+    | .sig _ _ cod =>
+      match (← cod.inst a) with
+      | .order x y =>
+        match b with
+        | .bound o _ => conv k o (.order x y)
+        | _ => pure true
+      | _ => conv k b (← vProj (.neu h sp) 1)
+    | _ => conv k b (← vProj (.neu h sp) 1)
+  | .neu h sp, .pair a b ty =>
+    if !(← conv k (← vProj (.neu h sp) 0) a) then return false
+    match ty with
+    | .sig _ _ cod =>
+      match (← cod.inst a) with
+      | .order x y =>
+        match b with
+        | .bound o _ => conv k o (.order x y)
+        | _ => pure true
+      | _ => conv k (← vProj (.neu h sp) 1) b
+    | _ => conv k (← vProj (.neu h sp) 1) b
   | .path c a b, .path c' a' b' =>
     -- Two carriers are one if they agree at a fresh dimension. So a line of types that
     -- does not vary is the type itself (`same_carrier`).
@@ -891,7 +926,6 @@ partial def conv (k : Nat) (x y : Val) : M Bool := nest do
   | .bound o _, .bound o' _ => conv k o o'
   | .joint a b, .joint a' b' => pure ((← conv k a a') && (← conv k b b'))
   | .scaled a b, .scaled a' b' => pure ((← conv k a a') && (← conv k b b'))
-  | .refuted m _, .refuted m' _ => conv k m m'
   | .bound _ (some g), other => conv k g other
   | other, .bound _ (some g) => conv k g other
   | _, _ => pure false
@@ -902,6 +936,8 @@ partial def convHead (k : Nat) : Head → Head → M Bool
   | .natrec m z s n, .natrec m' z' s' n' =>
     return (← conv k m m') && (← conv k z z') && (← conv k s s') && (← conv k n n')
   -- `same_transport`: the same face, a line that has the same types and an equal `x`.
+  -- Two refutations are one if they give the same type, as in `convertible`.
+  | .refuted m _, .refuted m' _ => conv k m m'
   | .tr line face x, .tr line' face' x' => do
     if face != face' then return false
     let i := Val.dim (.var k)
@@ -1010,6 +1046,7 @@ partial def quote (k : Nat) (v : Val) : M Term := nest do
       | .const a => pure (Term.const a)
       | .natrec m z st n =>
         pure (Term.natrec (← quote k m) (← quote k z) (← quote k st) (← quote k n))
+      | .refuted m q => pure (Term.refuted (← quote k m) (← quote k q))
       | .tr line face x =>
         pure (Term.tr (← quote (k + 1) (← line.inst (.dim (.var k)))) (← quoteDim k face)
           (← quote k x))
@@ -1034,7 +1071,6 @@ partial def quote (k : Nat) (v : Val) : M Term := nest do
     pure (.bound (← quote k o) given)
   | .joint a b => pure (.joint (← quote k a) (← quote k b))
   | .scaled a b => pure (.scaled (← quote k a) (← quote k b))
-  | .refuted m q => pure (.refuted (← quote k m) (← quote k q))
   | .lvl l => pure (.lvl (← quoteLvl k l))
   | .univ l => pure (.univ (← quoteLvl k l))
   | .levelTy => pure .levelTy

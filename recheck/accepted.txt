@@ -14,6 +14,7 @@ tests/dependent/levels.lyr
 tests/dependent/library/failures.lyr
 tests/dependent/library/kernel.lyr
 tests/dependent/library/literal_index.lyr
+tests/dependent/library/pages.lyr
 tests/dependent/notation.lyr
 tests/dependent/overloads.lyr
 tests/dependent/proof.lyr
@@ -49,7 +50,10 @@ tests/dependent/specialize/tree.lyr
 tests/dependent/specialize/universes.lyr
 tests/dependent/stack_compiler.lyr
 tests/dependent/substitution.lyr
+tests/dependent/theorems/group.lyr
+tests/dependent/theorems/logic.lyr
 tests/dependent/theorems/sequence.lyr
+tests/dependent/theorems/trees.lyr
 tests/dependent/usage.lyr
 tests/dependent/wide_numerals.lyr
 tests/soundness/kernel/binders_of_two_names.lyr

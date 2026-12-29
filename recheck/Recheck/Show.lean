@@ -127,9 +127,16 @@ partial def Shown.term (s : Shown) (addr : Nat) (fuel : Nat) : String :=
         | none => fallback
       | none => fallback
     | 67 => s.named r.z addr
+    | 29 => s!"({go r.x} | {go r.y})"
     | 51 => s!"(elim [{", ".intercalate (list r.x)}] [{", ".intercalate (list r.y)}] {go r.z})"
-    | 79 => s!"(elim {go r.x} [{", ".intercalate (list r.y)}] {go r.z})"
-    | 71 => s!"(elim {go r.x} [{", ".intercalate (list r.y)}] {go r.z})"
+    | 79 =>
+      match s.dump.index[r.y]? with
+      | some lk => s!"(elim {go r.x} [{go lk.x}, {go lk.y}] {go r.z})"
+      | none => s!"(elim {go r.x} ?{r.y} {go r.z})"
+    | 71 =>
+      match s.dump.index[r.y]? with
+      | some lk => s!"(elim {go r.x} [{go lk.x}, {go lk.y}] {go r.z})"
+      | none => s!"(elim {go r.x} ?{r.y} {go r.z})"
     | 64 =>
       if r.y = 0 then s!"(| {s.key r.x} -> {go r.z})"
       else s!"(| {s.key r.x} [{s.dim r.y}] -> {go r.z})"

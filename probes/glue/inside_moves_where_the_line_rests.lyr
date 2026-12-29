@@ -1,6 +1,7 @@
 // rule: a transport along glued types that rest on a face, where the type inside moves
 // kubus: model/README.md, issue 6 of the specification
-// expect: accepted
+// fixed: Lyren 8449cd2fa9 (Refs #6912) keeps the outer transport neutral when the base varies on the face
+// expect: rejected E38
 let env.core.(
   path.(path, transport),
   proof.(elim, refl),
