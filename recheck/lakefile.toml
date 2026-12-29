@@ -1,0 +1,11 @@
+name = "recheck"
+defaultTargets = ["recheck"]
+
+# A second checker for units that the kernel of Lyren has seen. It shares no code with
+# Lyren and none with the proofs in the package above, and it needs no other package.
+[[lean_lib]]
+name = "Recheck"
+
+[[lean_exe]]
+name = "recheck"
+root = "Main"

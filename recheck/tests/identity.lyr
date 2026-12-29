@@ -1,0 +1,4 @@
+let env.core.bool.(bool, true)
+let env.core.universe.(type)
+let id : ∀ (a : type 0) -> a -> a := | a x -> x
+let x : bool := id bool true

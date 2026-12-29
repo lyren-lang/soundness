@@ -1,0 +1,156 @@
+diff --git a/lyren/compiler/.config.lyr b/lyren/compiler/.config.lyr
+index 8a5e215ba..4667e4721 100644
+--- a/lyren/compiler/.config.lyr
++++ b/lyren/compiler/.config.lyr
+@@ -522,6 +522,11 @@ let {pub} project := package (
+       source := "dependent/main.lyr",
+       deps   := [dependent_core],
+     ),
++    binary (
++      name   := "export",
++      source := "dependent/export_main.lyr",
++      deps   := [dependent_core],
++    ),
+     specialization,
+     binary (
+       name   := "specialize",
+diff --git a/lyren/compiler/dependent/export_main.lyr b/lyren/compiler/dependent/export_main.lyr
+new file mode 100644
+index 000000000..e604823c3
+--- /dev/null
++++ b/lyren/compiler/dependent/export_main.lyr
+@@ -0,0 +1,134 @@
++// Write the records of a unit before the kernel sees them, and then what the kernel says
++// about them. A checker that shares no code with this one reads them. Stdin holds the
++// text. A text that the reader rejects gives its error alone, like main.lyr.
++//
++// A line holds numbers with one space between them: the address of a record, its tag,
++// its obligation, its marks, its place in the text and its three fields. The kernel
++// reads no other part of a record.
++//
++// A zero byte ends the text. Behind it stdin may hold changes to the records, which are
++// made before a record is written and before the kernel runs: on each line the address
++// of a byte or of a field, and its new value. So the other checker and the kernel can be
++// asked about records that no reader makes.
++//
++// The memory is that of lyr check, for the same steps.
++let env.memory := 13
++
++let env.core.bool.(false, true)
++let env.core.num.(u32)
++let env.s0.io.(read, write)
++let env.s0.mem.(alloc, bytes, get, put)
++let env.package.dependent.arena
++let env.package.dependent.arena.(failed, load32, print_num, store32)
++let env.package.dependent.declarations
++let env.package.dependent.facts.(print_text, report_error)
++let env.package.dependent.modules
++
++let main : u32 -> u32 :=
++  | _ -> (
++    let b    := alloc arena.wide;
++    let n    := text b 0;
++    let base := first_record n;
++    let _    := store32 b 20 base;
++    let _    := store32 b (arena.base b) base;
++    let _    := store32 b (arena.unseen b) base;
++    let _    := store32 b (modules.evidence b) 0;
++    let _    := store32 b 60 0;
++    let _    := declarations.elaborate b b 0 n;
++    match failed b with
++      | true  -> report_error (load32 b 28) (load32 b 32)
++      | false -> (
++        let end := load32 b 20;
++        let _   := changes b base end;
++        let _   := print_text "lyren records 0\ntext ";
++        let _   := print_num n;
++        let _   := write 10;
++        let _   := records b base end;
++        let _   := print_text "end ";
++        let _   := print_num end;
++        let _   := write 10;
++        let _   := declarations.prove b b;
++        verdict b
++      )
++  )
++
++// As ingest in facts.lyr, but a zero byte ends the text.
++let text : bytes -> u32 -> u32 :=
++  | b i -> (
++    let c := read 0;
++    match c with
++      | 4294967295         -> i
++      | 0                  -> i
++      | _ when i = 131072 -> i
++      | _ -> (
++        let _ := put (b, 64 + i, c);
++        text b (i + 1)
++      )
++  )
++
++// The tag, the obligation and the marks of a record are bytes, and the rest are words.
++// A change outside of the records is left out.
++let changes : bytes -> u32 -> u32 -> u32 :=
++  | b base end -> (
++    let at := decimal 0 (read 0);
++    match at with
++      | 4294967295 -> 0
++      | _ -> (
++        let value := decimal 0 (read 0);
++        let _     := match at < base with
++          | true  -> 0
++          | false -> match at < end with
++            | false -> 0
++            | true  -> match at - at / 20 * 20 < 4 with
++              | true  -> put (b, at, value)
++              | false -> store32 b at value;
++        changes b base end
++      )
++  )
++
++// A number in decimal digits. The byte behind it is read and lost. At the end of stdin
++// there is no number.
++let decimal : u32 -> u32 -> u32 :=
++  | n c -> match c with
++    | 4294967295    -> 4294967295
++    | _ when c < 48 -> n
++    | _             -> decimal (n * 10 + (c - 48)) (read 0)
++
++// As check_with_policy in declarations.lyr places the first record.
++let first_record : u32 -> u32 :=
++  | n -> match n < 65536 with
++    | true  -> 65620
++    | false -> 65620 + (n - 65516) / 20 * 20
++
++let records : bytes -> u32 -> u32 -> u32 :=
++  | b at end -> match at = end with
++    | true  -> 0
++    | false -> (
++      let _ := number at;
++      let _ := number (get (b, at));
++      let _ := number (get (b, at + 1));
++      let _ := number (get (b, at + 2));
++      let _ := number (load32 b (at + 4));
++      let _ := number (load32 b (at + 8));
++      let _ := number (load32 b (at + 12));
++      let _ := print_num (load32 b (at + 16));
++      let _ := write 10;
++      records b (at + 20) end
++    )
++
++let number : u32 -> u32 :=
++  | n -> (
++    let _ := print_num n;
++    write 32
++  )
++
++let verdict : bytes -> u32 :=
++  | b -> match failed b with
++    | false -> print_text "kernel accepted\n"
++    | true  -> (
++      let _ := print_text "kernel rejected ";
++      let _ := print_num (load32 b 28);
++      let _ := write 32;
++      let _ := print_num (load32 b 32);
++      write 10
++    )

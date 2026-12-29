@@ -20,3 +20,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: tools/probe.sh
+
+  # The second checker against the kernel, on the same main. It needs the export, which
+  # tools/recheck.sh builds from recheck/export.patch.
+  recheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh |
+            sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: tools/recheck.sh --mutants 10

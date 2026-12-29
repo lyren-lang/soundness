@@ -20,3 +20,5 @@ jobs:
           use-mathlib-cache: false
           test: false
           lint: false
+      # The second checker and the records in recheck/tests. This needs no Lyren.
+      - run: tools/recheck.sh --fixtures
