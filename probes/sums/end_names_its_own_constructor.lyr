@@ -1,0 +1,10 @@
+// rule: the end of a path constructor is made of the constructors before it
+// kubus: model/README.md, P1 of phase 2
+// expect: rejected E32
+let env.core.(proof.(elim, refl), universe.(type))
+
+let pair_of :=
+  | (a : type 0) (b : type 0) : type 0 -> (
+    | left a
+    | bent {y : a} : bent 0 = left y
+  )

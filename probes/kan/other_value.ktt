@@ -1,0 +1,5 @@
+-- The claim of other_value.lyr, for the checker of Kubus, which refuses it as well.
+import bool
+def always (x : Bool) : Bool := true
+def both : Path U (Bool -> Bool) (Bool -> Bool) := \i -> notPath i -> notPath i
+def turned : Path Bool (transport both always true) true := \i -> true

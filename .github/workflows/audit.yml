@@ -5,7 +5,7 @@ name: audit
 on:
   push:
     branches: [main]
-    paths: ["audit/**", ".github/workflows/audit.yml"]
+    paths: ["audit/**", "LyrenSoundness/Base.lean", ".github/workflows/audit.yml"]
   workflow_dispatch:
 
 permissions:

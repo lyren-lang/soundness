@@ -1,0 +1,11 @@
+// rule: the type of an input of a constructor does not compute with the sum being declared
+// kubus: model/README.md, P3, and P8 and P11 of docs/inductive-types.md
+// expect: rejected E37
+let env.core.(bool.(bool), proof.(elim, refl), universe.(type))
+
+// Kubus checked such a type in a signature where the sum had fewer constructors, and an
+// induction there says nothing about the whole sum.
+let tree : type 1 := (
+  | leaf
+  | node {x : tree} (elim (| (z : tree) -> type 0) bool x)
+)

@@ -1,0 +1,10 @@
+// rule: the end of a path constructor is an element of the sum by the usual typing
+// kubus: the twin of end_takes_another_type.lyr
+// expect: accepted
+let env.core.(proof.(elim, refl), universe.(type))
+
+let pair_of :=
+  | (a : type 0) (b : type 0) : type 0 -> (
+    | left a
+    | bent {y : a} : left y = left y
+  )

@@ -1,0 +1,46 @@
+// rule: a transport along glued types that rest on a face, where the type inside moves
+// kubus: model/README.md, issue 6 of the specification
+// expect: accepted
+let env.core.(
+  path.(path, transport),
+  proof.(elim, refl),
+  universe.(type),
+)
+
+let light : type 0 := (
+  | on
+  | off
+)
+
+let trans : ∀ {a : type 1} {x y : a} -> x = y -> ∀ {z : a} -> y = z -> x = z :=
+  | p q -> elim (| (w : a) (r : y = w) -> x = w) p q
+
+let still : light = light := refl
+
+let flat_one : still = still := refl
+
+let flat_two : still = still :=
+  | i -> refl
+
+// The kernel joins the two by a box of paths between types. At j the result is a path
+// by its points, | k -> glue {j = 0 -> .., j = 1 -> .., k = 0 -> .., k = 1 -> ..} b,
+// with the face j = 0 or j = 1, where it is refl. There the glued type is light at
+// each k. The type inside is b = glue {k = 0 -> .., k = 1 -> ..} light, which is no
+// type that rests.
+let joined : still = still := trans flat_one flat_two
+
+// So this is a transport along k with that face. The kernel moves the base along b
+// with the same face, where its own rule for a transport asks for a line that rests.
+let with_face : ∀ (x : light) -> x = x :=
+  | x j -> transport (joined j) x
+
+// A clause of a program has no face, so here the transport along the same points has
+// none.
+let plain : ∀ {a b : type 0} -> a = b -> a = b :=
+  | p k -> p k
+
+let without : ∀ (x : light) -> x = x :=
+  | x j -> transport (plain (joined j)) x
+
+// Today the face changes nothing that a program can see.
+let same : with_face = without := refl

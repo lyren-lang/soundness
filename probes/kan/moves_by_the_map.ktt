@@ -1,0 +1,40 @@
+-- The claims of moves_by_the_map.lyr, for the checker of Kubus: on is true, off is false
+-- and switched is notPath. Kubus certifies each of them (3e301e1, kubus --verbose with
+-- KUBUS_PATH at its lib). tools/probe.sh does not run this file.
+import bool
+import hits
+
+def keep (x : Bool) : Bool := x
+def always (x : Bool) : Bool := true
+
+def inputs : Path U (Bool -> Bool) (Bool -> Bool) := \i -> notPath i -> Bool
+def by_input : Path Bool (transport inputs keep true) false := \i -> false
+
+def both : Path U (Bool -> Bool) (Bool -> Bool) := \i -> notPath i -> notPath i
+def kept : Path Bool (transport both keep true) true := \i -> true
+def turned : Path Bool (transport both always true) false := \i -> false
+
+def pairs : Path U (Bool × Bool) (Bool × Bool) := \i -> notPath i × notPath (~i)
+def left_side : Path Bool (transport pairs (true, true)).1 false := \i -> false
+def right_side : Path Bool (transport pairs (true, true)).2 false := \i -> false
+
+data Tree (A : U) : U :=
+  | leaf (a : A)
+  | test (f : A -> Bool)
+
+def top : Tree Bool -> Bool
+  | leaf y => y
+  | test f => f true
+
+def trees : Path U (Tree Bool) (Tree Bool) := \i -> Tree (notPath i)
+def of_leaf : Path Bool (top (transport trees (leaf true))) false := \i -> false
+def of_test : Path Bool (top (transport trees (test keep))) false := \i -> false
+
+def points : Path U (Trunc Bool) (Trunc Bool) := \i -> Trunc (notPath i)
+-- transport is comp in the library of Kubus, and a box in a sum with paths stays. So
+-- this claim is about transp, which is the transport of Lyren.
+def of_point : Path (Trunc Bool) (transp i (points i) [0] (inc true)) (inc false) := \i -> inc false
+
+def ends : Path (U 1) (Path U Bool Bool) (Path U Bool Bool) := \i -> Path U (notPath i) Bool
+def given : Path U Bool Bool := transp i (ends i) [0] (\i -> Bool)
+def by_given : Path Bool (transport given true) false := \i -> false

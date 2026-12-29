@@ -1,0 +1,29 @@
+diff --git a/lyren/compiler/dependent/glue.lyr b/lyren/compiler/dependent/glue.lyr
+index e791ae84a..25231d5d2 100644
+--- a/lyren/compiler/dependent/glue.lyr
++++ b/lyren/compiler/dependent/glue.lyr
+@@ -174,6 +174,24 @@ let {super} element : bytes -> u32 -> u32 -> u32 -> u32 :=
+ // along d the path to its image. Where the line is constant, each of its sides holds at
+ // each place, and x moved in t is x.
+ let {super} moved_glued : bytes -> u32 -> u32 -> u32 -> u32 :=
++  | b line f x -> match base_moves b (line_of b (first b line) (first b (third b line))) f with
++    | true  -> 0
++    | false -> moved_glued_on b line f x
++
++// Whether the type inside changes on a cell of the face f.
++let base_moves : bytes -> u32 -> u32 -> bool :=
++  | b bases f -> match f with
++    | 0 -> false
++    | _ -> (
++      let on_cell := endpoints b (first b f);
++      let point   := subst b on_cell (third b bases);
++      let start   := subst b on_cell (instance b bases 0);
++      match convertible b point start with
++        | true  -> base_moves b bases (second b f)
++        | false -> true
++    )
++
++let moved_glued_on : bytes -> u32 -> u32 -> u32 -> u32 :=
+   | b line f x -> (
+     let i     := first b line;
+     let ty    := third b line;

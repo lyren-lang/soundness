@@ -1,3 +1,4 @@
+import LyrenSoundness.Base
 import Model.Minimal
 import Model.Whnf.Canon2
 
@@ -34,3 +35,17 @@ info: 'Model.kernel_consistent0' depends on axioms: [propext, Classical.choice, 
 info: 'Model.Whnf.canonicity' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms Model.Whnf.canonicity
+
+/--
+No closed term is an element of a sum without constructors. The induction that has no
+method would make of it an element of `(A : U₀) → A`.
+-/
+theorem no_element_of_empty (S : Sig) (d : Nat) (t : Tm) (h : WfSig S)
+    (declared : S[d]? = some (.data { level := 0, params := [], ctors := [] })) :
+    ¬ HasTy S 0 .one [] t (.data d .tnil) := fun element =>
+  Model.consistent S _ h (LyrenSoundness.Base.all_of_empty declared element)
+
+/--
+info: 'no_element_of_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms no_element_of_empty

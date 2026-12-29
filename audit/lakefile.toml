@@ -11,3 +11,7 @@ name = "model"
 git = "https://github.com/mitschabaude-bot/kubus"
 rev = "3e301e1e93bd370d69f92133f05eebde36254c7f"
 subDir = "model"
+
+[[require]]
+name = "lyren-soundness"
+path = ".."

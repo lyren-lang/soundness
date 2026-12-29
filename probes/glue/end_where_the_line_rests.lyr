@@ -1,0 +1,29 @@
+// rule: where a line of glued types rests, a transport along it gives its input
+// kubus: model/README.md, issue 6 of the specification
+// expect: rejected E38
+let env.core.(
+  path.(path, transport),
+  proof.(elim, refl),
+  universe.(type),
+)
+
+let light : type 0 := (
+  | on
+  | off
+)
+
+let trans : ∀ {a : type 1} {x y : a} -> x = y -> ∀ {z : a} -> y = z -> x = z :=
+  | p q -> elim (| (w : a) (r : y = w) -> x = w) p q
+
+let still : light = light := refl
+
+let flat_one : still = still := refl
+
+let flat_two : still = still :=
+  | i -> refl
+
+let joined : still = still := trans flat_one flat_two
+
+// The line of inside_moves_where_the_line_rests.lyr. At j = 1 it rests, so the end is on.
+let wrong : on = off :=
+  | j -> transport (joined j) on

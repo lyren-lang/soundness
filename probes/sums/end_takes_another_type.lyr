@@ -1,0 +1,12 @@
+// rule: the end of a path constructor is an element of the sum by the usual typing
+// kubus: model/README.md, P1 and P2 of phase 2
+// expect: rejected E37
+let env.core.(proof.(elim, refl), universe.(type))
+
+// left takes an a, and the ends give it a b. Kubus once accepted the like of it, since
+// it checked an end with the rules of the constructor that has the end.
+let pair_of :=
+  | (a : type 0) (b : type 0) : type 0 -> (
+    | left a
+    | bent {y : b} : left y = left y
+  )

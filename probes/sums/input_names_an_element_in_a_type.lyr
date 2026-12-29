@@ -1,0 +1,10 @@
+// rule: an input of a constructor holds its sum as a payload alone
+// kubus: model/README.md, P3, and P8 and P11 of docs/inductive-types.md
+// expect: rejected E58
+let env.core.(bool.(bool), proof.(elim, refl), universe.(type))
+
+// So no type of an input depends on an element of the sum, also not without an induction.
+let tree : type 1 := (
+  | leaf
+  | node {x : tree} (x = x)
+)
