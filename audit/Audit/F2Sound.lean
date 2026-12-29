@@ -1,4 +1,5 @@
 import LyrenSoundness.F2.Core
+import LyrenSoundness.F2.NumbersBridge
 import Model.Minimal
 import Model.Whnf.Canon2
 
@@ -193,5 +194,101 @@ info: 'Audit.F2.checker_canonicity_bool' depends on axioms: [propext, Classical.
 info: 'Audit.F2.checker_canonicity_nat' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms checker_canonicity_nat
+
+/-! ## Additional F2 consistency & canonicity theorems (`true ≠ false`, `a > b`, `U32`) -/
+
+/-- No closed proof of `true = false` exists in any well-formed F2 signature extending `f2Prelude`. -/
+theorem consistent_true_eq_false {S : Sig} (hExt : S.take f2Prelude.length = f2Prelude)
+    (hWf : WfSig S) (p : Tm) :
+    ¬ HasTy S 0 .one [] p (Tm.pathC BoolTy btrue bfalse) := fun hp =>
+  Model.consistent S _ hWf (true_eq_false_to_all hExt hp)
+
+/-- No closed proof of `true = false` exists in any unit accepted by `F2.checkUnit`. -/
+theorem checker_consistent_true_eq_false {decls : List Entry} {h : PLift (WfSig (f2Prelude ++ decls))}
+    (ok : checkUnit decls = .ok h) (p : Tm) :
+    ¬ HasTy (f2Prelude ++ decls) 0 .one [] p (Tm.pathC BoolTy btrue bfalse) :=
+  consistent_true_eq_false List.take_left (checkUnit_sound ok) p
+
+/-- For *every* false numeric inequality `b < a`, no closed term proves `a ≤ b` in F2. -/
+theorem consistent_le_gt {S : Sig} (hExt : S.take f2Prelude.length = f2Prelude)
+    (hWf : WfSig S) {a b : Nat} (h : b < a) (t : Tm) :
+    ¬ HasTy S 0 .one [] t (leApp (natLit a) (natLit b)) := fun ht =>
+  Model.consistent S _ hWf (le_gt_to_all hExt h ht)
+
+/-- For *every* inequality refuted by `LyrenSoundness.refuted`, no closed term proves
+    it in any F2 unit accepted by `F2.checkUnit`. -/
+theorem checker_consistent_refuted_order {α : Type} {conv : α → α → Bool} {ρ : α → Nat}
+    (hr : LyrenSoundness.Respects conv ρ) {x y : LyrenSoundness.Num α}
+    (href : LyrenSoundness.refuted conv x y = true)
+    {decls : List Entry} {h : PLift (WfSig (f2Prelude ++ decls))}
+    (ok : checkUnit decls = .ok h) (t : Tm) :
+    ¬ HasTy (f2Prelude ++ decls) 0 .one [] t
+        (leApp (natLit (x.value ρ)) (natLit (y.value ρ))) := fun ht =>
+  Model.consistent _ _ (checkUnit_sound ok)
+    (refuted_order_to_all hr href List.take_left ht)
+
+private theorem canon_u32_numeral {S : Sig} (hExt : S.take f2Prelude.length = f2Prelude)
+    (hWf : WfSig S) {t' : Tm} (hc : Canon S u32Idx t') :
+    ∃ n : Nat, t' = u32Lit n := by
+  have hU32 : S[u32Idx]? = some (.data u32Decl) := lookup_prelude hExt (by decide)
+  have hU32Ty : HasTy S 0 .one [] U32Ty (.univ 0) :=
+    .data hU32 (by decide) (.nil (.nil trivial))
+  induction hc with
+  | hcomp hD hHIT _ =>
+    rw [hU32] at hD; cases hD
+    simp [u32Decl, DataDecl.isHIT] at hHIT
+  | con hD hC _ _ _ hty ih =>
+    rename_i D c C L rs _ _ _
+    rw [hU32] at hD; cases hD
+    have hInv := Model.Whnf.con_inv hWf hU32 hC hty hU32Ty
+    have hrs : rs.length = C.dims := hInv.2.2.2.1
+    have hL : L.length = C.args.length := hInv.2.2.2.2.2.1
+    match c, hC with
+    | 0, hC =>
+      simp [u32Decl] at hC; cases hC
+      have hL0 : L = [] := List.eq_nil_of_length_eq_zero hL
+      have hrs0 : rs = [] := List.eq_nil_of_length_eq_zero hrs
+      subst hL0; subst hrs0; exact ⟨0, rfl⟩
+    | 1, hC =>
+      simp [u32Decl] at hC; cases hC
+      have hrs0 : rs = [] := List.eq_nil_of_length_eq_zero hrs
+      subst hrs0
+      match L, hL, ih with
+      | [m], _, ih =>
+        obtain ⟨n, rfl⟩ := ih 0 (by simp) (by decide)
+        exact ⟨n + 1, rfl⟩
+    | _ + 2, hC =>
+      simp [u32Decl] at hC
+
+/-- **`U32` canonicity (Stage 7):** every closed `t : U32` in an accepted F2 unit is
+    judgmentally equal to a numeral `u32Lit n`. -/
+theorem checker_canonicity_u32 {decls : List Entry} {h : PLift (WfSig (f2Prelude ++ decls))}
+    (ok : checkUnit decls = .ok h) (t : Tm) (ht : HasTy (f2Prelude ++ decls) 0 .one [] t U32Ty) :
+    ∃ n : Nat, EqTm (f2Prelude ++ decls) 0 .one [] t (u32Lit n) U32Ty := by
+  have hExt : (f2Prelude ++ decls).take f2Prelude.length = f2Prelude := List.take_left
+  have hU32 : (f2Prelude ++ decls)[u32Idx]? = some (.data u32Decl) := lookup_prelude hExt (by decide)
+  obtain ⟨t', heq, hcan⟩ := Model.Whnf.canonicity _ u32Idx u32Decl t (checkUnit_sound ok) hU32 rfl ht
+  obtain ⟨n, rfl⟩ := canon_u32_numeral hExt (checkUnit_sound ok) hcan
+  exact ⟨n, heq⟩
+
+/--
+info: 'Audit.F2.checker_consistent_true_eq_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms checker_consistent_true_eq_false
+
+/--
+info: 'Audit.F2.consistent_le_gt' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms consistent_le_gt
+
+/--
+info: 'Audit.F2.checker_consistent_refuted_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms checker_consistent_refuted_order
+
+/--
+info: 'Audit.F2.checker_canonicity_u32' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms checker_canonicity_u32
 
 end Audit.F2

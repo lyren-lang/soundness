@@ -6,6 +6,7 @@ import LyrenSoundness.SetModel.Sound
 import LyrenSoundness.F1.Checker
 import LyrenSoundness.F1.Examples
 import LyrenSoundness.F2.Core
+import LyrenSoundness.F2.NumbersBridge
 import LyrenSoundness.F2.Examples
 
 /-!
@@ -98,3 +99,23 @@ info: 'LyrenSoundness.F2.le10_eq_empty' depends on axioms: [propext, Quot.sound]
 info: 'LyrenSoundness.F2.le10_to_all' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in #print axioms LyrenSoundness.F2.le10_to_all
+
+/--
+info: 'LyrenSoundness.F2.le_gt_to_all' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in #print axioms LyrenSoundness.F2.le_gt_to_all
+
+/--
+info: 'LyrenSoundness.F2.proves_order_inhabited' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in #print axioms LyrenSoundness.F2.proves_order_inhabited
+
+/--
+info: 'LyrenSoundness.F2.refuted_order_to_all' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in #print axioms LyrenSoundness.F2.refuted_order_to_all
+
+/--
+info: 'LyrenSoundness.F2.true_eq_false_to_all' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in #print axioms LyrenSoundness.F2.true_eq_false_to_all
