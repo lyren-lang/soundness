@@ -5,6 +5,8 @@ import LyrenSoundness.Numbers.Induction
 import LyrenSoundness.SetModel.Sound
 import LyrenSoundness.F1.Checker
 import LyrenSoundness.F1.Examples
+import LyrenSoundness.F2.Core
+import LyrenSoundness.F2.Examples
 
 /-!
 # The axioms of each result
@@ -81,3 +83,18 @@ info: 'LyrenSoundness.F1.Examples.mainUnit_accepted' depends on axioms: [propext
 info: 'LyrenSoundness.F1.Examples.mainUnit_consistent' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms LyrenSoundness.F1.Examples.mainUnit_consistent
+
+/--
+info: 'LyrenSoundness.F2.checkUnit_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms LyrenSoundness.F2.checkUnit_sound
+
+/--
+info: 'LyrenSoundness.F2.le10_eq_empty' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in #print axioms LyrenSoundness.F2.le10_eq_empty
+
+/--
+info: 'LyrenSoundness.F2.le10_to_all' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in #print axioms LyrenSoundness.F2.le10_to_all

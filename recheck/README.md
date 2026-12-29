@@ -4,14 +4,35 @@
 shares no code with Lyren, and reads what an export of Lyren writes. It is stage 2 of the
 [roadmap](../docs/roadmap.md#段階2-書き出しと二つ目の検査器).
 
-**It has no proof yet.** It is a program that was written from the rules a second time.
-Where it and the kernel give another verdict, one of the two is wrong.
+**The default mode has no proof yet.** It is a program that was written from the rules a
+second time. Where it and the kernel give another verdict, one of the two is wrong.
+
+**With `--f1`**, [F1Bridge.lean](Recheck/F1Bridge.lean) translates the exported records
+into `LyrenSoundness.F1.Sig` and runs the verified F1 checker
+(`LyrenSoundness.F1.checkUnit`), which produces a Lean proof `WfUnit sig` for every unit
+it accepts (guaranteeing no closed term proves `1 ≤ 0` by `F1.checker_consistent`).
+The translation itself is untrusted: `F1.checkUnit` verifies the translated unit from
+scratch. Units using features outside F1 (level polymorphism, effect rows, `usage`,
+indexed/mutual/paired/higher-order sums, `maxLevel > 4`, or sum parameters in a larger
+universe than the sum) are reported as `f1 unsupported` (exit 2).
+
+**With `--f2`**, [F2Bridge.lean](Recheck/F2Bridge.lean) translates exported units using
+`Glue`, `ua`, `unglue`, `hcompU`, and higher inductive types into `LyrenSoundness.F2`
+(`KubusCore.Sig` extending `f2Prelude`) and runs `LyrenSoundness.F2.checkUnit`
+(`KubusCore.Kernel.checkSig`), which produces a Lean proof `WfSig (f2Prelude ++ decls)`
+for every unit it accepts (guaranteeing no closed term proves `1 ≤ 0` in Kubus's cubical
+sets model by `Audit.F2.checker_consistent`).
+
+For multi-module units, [assemble.py](assemble.py) resolves `let env.std.*` and sibling
+imports into the joined unit text with `let env.module := ...` headers before passing it
+to `export`.
 
 ```sh
 tools/recheck.sh             # the newest main of Lyren, fetched and booted first
 tools/recheck.sh --keep      # the Lyren that .lyren holds now
 tools/recheck.sh --update    # also write recheck/accepted.txt again
 tools/recheck.sh --mutants 40   # also change the records of each unit in 40 ways
+tools/recheck.sh --targeted     # run rule-targeted attacks (recheck/targeted.py) on each unit
 tools/recheck.sh --fixtures  # only the records of recheck/tests, without Lyren
 ```
 
@@ -58,7 +79,9 @@ This is version 0, and it is the arena as it is. It follows the rule of Lyren's
 [notes on second checkers](https://github.com/ubugeeei-prod/lyren/blob/main/tests/soundness/sources/small_kernels.md)
 to export nothing that can be derived: the export derives nothing at all. It does not
 follow the rule to export terms and statements alone, since it also holds the records of
-the reader. A later version should hold the terms of the declarations and no more.
+the reader. [docs/export-v1-proposal.md](../docs/export-v1-proposal.md) has the design
+and consultation draft for a version 1 format (`lyren export 1`) holding terms and
+statements alone.
 
 The reader in [Records.lean](Recheck/Records.lean) fails at each line that it does not
 know, at an address out of order and at a line behind the verdict.
@@ -128,22 +151,34 @@ two fields change places, a field names another record or nothing, a tag becomes
 with the same fields, a mark or an obligation flips. The export shows the changed
 records to the kernel and writes them for this checker.
 
-The script fails if the kernel accepts what this checker rejects. Where the kernel alone
-rejects, it finds out why. It takes the saved calls out and asks the kernel again. It
-gives the record a tag that this checker does not know, to see whether the record is
-read here at all. What is left is listed.
+`tools/recheck.sh --targeted` runs rule-targeted attacks from [targeted.py](targeted.py)
+instead of random edits: it walks records reachable from declarations (`31`, `49`, `67`)
+and constructs named single- or multi-record attacks across 49 rule classes (unproven
+opaque assumptions, forged opaque self-proofs, negative sum occurrences, constructor
+universe overflow, missing/swapped induction methods, invalid order bounds, refutation of
+satisfiable orders, swapped path endpoints, forged non-constant faces, out-of-range
+projections, lowered universe levels, duplicate/escaped binder keys, etc.), comparing the
+kernel against both `recheck` and `recheck --f1`.
 
-[tests/](tests) holds a few changed records by hand. The name of each file says what has
-to become of it.
+The script fails if the kernel accepts what this checker (or `--f1`) rejects. Where the
+kernel alone rejects, it finds out why. It takes the saved calls out and asks the kernel
+again. It gives the record a tag that this checker does not know, to see whether the
+record is read here at all. What is left is listed.
+
+[tests/](tests) holds 19 fixtures (including 10 rule-targeted rejections such as
+`rejected_sum_negative_occurrence.rec`, `rejected_order_does_not_follow.rec`,
+`rejected_refuted_order_holds.rec`, and `rejected_proj_index_out_of_range.rec`). The name
+of each file says what has to become of it.
 
 ## Verdicts
 
-The last line of `recheck RECORDS [TEXT]` is the verdict, and the status says the same.
+The last line of `recheck [--claims] [--f1] [--f2] [--f1-fuel N] RECORDS [TEXT]` is the
+verdict, and the status says the same.
 
 | Verdict | Status | Meaning |
 | --- | --- | --- |
-| `recheck accepted` | 0 | Each declaration has the type that it states |
-| `recheck rejected` | 1 | A declaration breaks a rule |
-| `recheck unsupported` | 2 | A declaration needs a rule that is not here |
-| `recheck limit` | 3 | The steps of one unit are used up |
+| `recheck accepted` / `f1 verified` / `f2 verified` | 0 | Each declaration has the type that it states (in `--f1` / `--f2`, proved by `F1.checkUnit` / `F2.checkUnit`) |
+| `recheck rejected` / `f1 rejected` / `f2 rejected` | 1 | A declaration breaks a rule |
+| `recheck unsupported` / `f1 unsupported` / `f2 unsupported` | 2 | A declaration needs a rule that is not here / is outside F1 or F2 |
+| `recheck limit` / `f1 limit` / `f2 limit` | 3 | The steps / fuel of one unit are used up |
 | | 4 | The records cannot be read |

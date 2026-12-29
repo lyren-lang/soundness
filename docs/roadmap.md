@@ -27,17 +27,17 @@ kernel）が健全であることを、Leanで証明するための計画です�
 
 ## 1. 今どこにいるか
 
-**F1（`ua`・`hcompU`・高階の和型を除いた範囲）については、目標の定理を証明済みです**（段階3完了）。
-F2（全体）の健全性と、`lyr`の書き出しとの接続はまだ残っています。
+**F1（`ua`・`hcompU`・高階の和型を除いた範囲）と、Kubus 土台上の F2 コア（`ua`・Glue・`hcompU`・1D/2D 高階和型・`Nat`/`Bool`/`Le`・`1 ≤ 0`）について、目標の定理を証明済みです。**
+F1 は Mathlib なし・`sorry` なし・標準 3 公理のみで完結し、`recheck --f1` で実テスト 136 件を証明付きで検証済みです。F2 は Kubus の cubical sets モデル上で `Audit.F2.consistent_le` / `Audit.F2.checker_consistent`（`sorry` なし・標準 3 公理のみ）を証明済みで、`recheck --f2` で Lyren の Glue/HIT テストと接続しています。残る F2 固有課題は、Lyren の多項式算術・厳密 `Id`・`flat`（2次元パス入力構成子）を Kubus のモデル本体に直接統合する拡張です。
 
 | 段階 | 内容 | 状態 |
 |---|---|---|
-| 0 | 他の検査器で見つかった規則の誤りを、Lyrenに当てる | 19件すべてを調べた。1件（Glueのtransport）が該当し、報告済み。18件は該当しない |
-| 1 | 規則を一つのLeanの定義にまとめる | F1の規則集（`LyrenSoundness/F1/`）を完了。F2（Glue・高階の和型）は未着手 |
-| 2 | 検査済みの項の書き出しと、二つ目の検査器 | 完了条件は満たした。Leanで書いた二つ目の検査器（証明なし）が、F1に入るテスト全部で同じ判定を出す（両方が受理208件、食い違い0件。規則がない55件は全部F1の外）。記録を壊した8320件でも、kernelが受理してこちらが拒否するものは0件。書き出しは手元のパッチで、Lyrenには未提案 |
+| 0 | 他の検査器で見つかった規則の誤りを、Lyrenに当てる | **完了。** 19件すべてを調べた。該当した1件（Glueのtransport、[#6912](https://github.com/ubugeeei-prod/lyren/issues/6912)）はLyren `8449cd2fa9`で修正・クローズ済み（`probes/glue/`も更新済み）。18件は該当しない |
+| 1 | 規則を一つのLeanの定義にまとめる | F1の規則集（`LyrenSoundness/F1/`）を完了。F2コアはKubus（`KubusCore`＋`LyrenSoundness/F2/`）を利用 |
+| 2 | 検査済みの項の書き出しと、二つ目の検査器 | **完了条件達成。** 単一ファイル＋多モジュール（`recheck/assemble.py`で48件を展開、`apart = 0`）の計859件で食い違い0件（両方受理212件、`--claims` 1,823宣言すべてフォールバック0件）。狙い撃ち攻撃（`recheck/targeted.py`・49規則・3,201件）で`derive_projection`の射影番号≥2未検査を発見し[#7585](https://github.com/ubugeeei-prod/lyren/issues/7585)で報告。`recheck --f1`で136件を証明付き検証。v1書き出し形式（`lyren export 1`）を[docs/export-v1-proposal.md](export-v1-proposal.md)にまとめ[#7581](https://github.com/ubugeeei-prod/lyren/issues/7581)で相談済み |
 | 3 | `ua`を除いた範囲（F1）の無矛盾性と、証明付き検査器 | **完了。** Mathlibなしの集合モデルでF1全体の無矛盾性（T1：`consistent_le`等）を証明し、導出を返す検査器（T2：`checkUnit_sound`）と目標定理（`checker_consistent`）を証明済み。標準3公理のみで、`sorry`なし |
-| 4 | 土台にするKubusの監査 | モデルのビルドと公理の検査はCIで成功。定理の文を読み、気づいた点を書いた。判定の比較は最初の15個が一致 |
-| 5 | 全体の無矛盾性と検査器 | 未着手 |
+| 4 | 土台にするKubusの監査 | **完了。** モデルのビルドと公理の検査はCIで成功。定理の文を読み、気づいた点を書いた。判定の比較は最初の15個が一致 |
+| 5 | 全体の無矛盾性と検査器（F2） | **コア完成・接続済み。** `LyrenSoundness/F2/`（`Empty`/`Unit`/`Bool`/`Nat`/`natAdd`/`natMul`/`le`/`ua`(Glue)/`S1`/`Susp`/`Trunc`/2D `Torus`）と`audit/Audit/F2Sound.lean`（`consistent_le`・`checker_consistent`、`sorry`なし・標準3公理のみ）を証明済み。`recheck --f2`で実Glue/HITユニット22件を証明付き検証（誤拒否0件）。残りはLyren多項式算術・厳密`Id`・`flat`のモデル本体への直接統合 |
 | 6 | CIで必須の検査にする | 未着手 |
 | 7 | canonicity、正規化、usage | 未着手 |
 
@@ -157,7 +157,7 @@ path、transport、composition、Glue、高階の和型のモデルを一から�
 | `LyrenSoundness/Axioms.lean` | 各定理が依存する公理の検査。`sorry`が混ざるとビルドが失敗する |
 | `audit/` | Kubusのモデルをビルドし、定理の文と公理を確かめる |
 | `probes/`、`tools/probe.sh` | Leanで書いた規則と、実際のkernelの判定を比べるプログラム。`probes/glue/`と`probes/sums/`は段階0の再現 |
-| `recheck/` | 二つ目の検査器（段階2）。Lyrenの書き出しを読み、宣言を一つずつ調べ直す。証明はまだない。Lyren側の書き出しは`recheck/export.patch` |
+| `recheck/` | 二つ目の検査器（段階2）。Lyrenの書き出しを読み、宣言を一つずつ調べ直す。`--f1`では`F1Bridge.lean`経由で`LyrenSoundness/F1/Checker.lean`に渡し、証明付きで検証する。Lyren側の書き出しは`recheck/export.patch` |
 | `tools/recheck.sh` | Lyrenのテストを両方の検査器に通し、判定を比べる |
 
 ## 5. 段階
@@ -272,14 +272,9 @@ transportと、一定でないのに一定だとするpath）を含みます。K
   上で一定」という前提を付ける。前提がないとき、Lean側の検査器はtransportを止める。kernelより
   受理が減るだけなので、目標の定理には影響しません。
 
-`probes/glue/`の2つのプログラムは、今の判定（受理と、E38での拒否）を固定します。kernelがこの計算を
-変えれば、`with_face = without`の判定が変わって気づけます。
+`probes/glue/`の2つのプログラムは、判定（E38での拒否）を固定します。**その後、Lyren `8449cd2fa9`（Refs [#6912](https://github.com/ubugeeei-prod/lyren/issues/6912)）で2つ目の修正案（中の型が面上で動くときは外側のtransportを中立のまま止める）が取り込まれ、クローズされました。** 最新`main`（`60b33e1075`）で`inside_moves_where_the_line_rests.lyr`がE38で拒否されることを確かめ、`probes/glue/`の期待値を更新済みです（23件中0件誤り）。
 
-**やること:** それぞれについて、Lyrenのプログラムで再現を試みる。再現できれば攻撃テストとして
-Lyrenに報告し、できなければ理由を書く。
-
-**完了条件:** 19件すべてに、`probes/`のプログラムか「該当しない理由」がある。この条件は満たしました。
-残るのは、#6912への返事を受けて、Glueのtransportの規則をどう書くかを決めることです。
+**完了条件:** 19件すべてに、`probes/`のプログラムか「該当しない理由」がある。**完了。** #6912も修正・クローズされ、Glueのtransport規則の扱いも確定しました。
 
 ### 段階1: 規則を一つの定義にまとめる
 
@@ -411,21 +406,37 @@ kernelだけが拒否する844件は、スクリプトが理由を次のよう�
   なるので、kernelが等しいとした二つは、こちらでも等しいままです。逆は成り立ちません。
 - **テストが通らない規則があります。** 構成子のtransportと、名前つきの組の上のcompositionは、
   Lyrenのテストに使う例がほとんどなく、書いた規則が確かめられていません。
-- **壊し方は1か所ずつで、でたらめです。** 規則を狙って破る記録（たとえば、正でない和型を
-  作る）は、ほとんど出てきません。`recheck/tests/`に手で作ったものが少しあるだけです。
+- **壊し方。** ランダム変異（`--mutants`）に加えて、宣言から到達可能な記録を辿って49種の規則
+  （不透過定義の本体欠落・循環偽装、厳密な正性違反、構成子の宇宙超過、帰納法メソッド欠落、
+  順序証明・反駁の破壊、パス両端・面の偽装、宇宙レベル引き下げ、範囲外射影など）を狙って破る
+  `recheck/targeted.py`（`tools/recheck.sh --targeted`）と、10件の狙い撃ちフィクスチャを
+  `recheck/tests/`に追加した。208件への3,201件の狙い撃ち攻撃では、3,122件を両方が拒否
+  （`--f1`でも1,665件を両方拒否）、kernel単独拒否は18件すべて保存された呼び出し（32）由来で、
+  未説明の食い違いは0件だった。一方、**1件（`proj_oob_index`、`pair_group_as_inputs_twin.lyr`の
+  射影番号を`2`に変更）でkernelだけが受理し、`recheck`と`--f1`が両方拒否する差が見つかった**
+  （`kernel.lyr`の`derive_projection`が`second b term < 2`を検査しておらず、`terms.component_type`が
+  0以外をすべて第2成分として扱うため。`recheck/tests/rejected_proj_index_out_of_range.rec`に固定し、
+  [#7585](https://github.com/ubugeeei-prod/lyren/issues/7585)で報告済み）。
 - **両方が同じ間違いをしていれば、見つかりません。** 二つ目の検査器も、kernelのソースと仕様を
   読んで書いています。
 
 **残っていること。**
 
-1. 書き出しの形式を「項と主張だけ」に絞った版を作り、Lyrenに提案する。moduleを使うunitも
-   書き出せるようにする（今は34件が比べられない）。
-2. 規則を狙って破る記録を作る（今の壊し方は1か所ずつで、でたらめ）。
-3. F2の規則（Glue、`ua`、pathを持つ和型）と、入力を持つ構成子どうしのcomposition。
-4. 調べた主張の表示を確かめる。`recheck --claims`は、各宣言が述べる型を記録から書き出すが、この
-   表示自体は何にも検査されていない（Lyrenの表示と比べてもいない）。
-5. `recheck`の書き出しの読み手を、証明付きの検査器（`LyrenSoundness/F1/`）につなぐ。今の`recheck`は
-   証明のない別の検査器で、つないだ後は比べる相手になります。
+1. 書き出しの形式を「項と主張だけ」に絞った版（`lyren export 1`）について、[設計案とLyren向け
+   相談ドラフト](export-v1-proposal.md)を作成し、[#7581](https://github.com/ubugeeei-prod/lyren/issues/7581)
+   でLyren側に相談を出した。返答を待って合意のうえで実装・提案する。
+   （多モジュールunitの比較自体は`recheck/assemble.py`で手元完結済み：`60b33e1075`の全48件を展開し、
+   4件が新たに両方受理・計212件、41件がF2外の`unsupported`、3件が単一アリーナE39、`apart = 0`、食い違い0件。
+   この過程で`recheck/Recheck/Value.lean`の順序束縛変数とペアetaの順序証明無関係も修正した。）
+2. （完了）規則を狙って破る記録の生成器（`recheck/targeted.py`、49規則・`tools/recheck.sh --targeted`）と
+   10件の狙い撃ちフィクスチャ（`recheck/tests/`、計19件、全件`recheck`・`--f1`ともに一致）を追加した。
+   この過程で`kernel.lyr`の`derive_projection`が射影番号`≥ 2`を拒否しない欠落を見つけ、
+   [#7585](https://github.com/ubugeeei-prod/lyren/issues/7585)で報告した。
+3. F2の規則（Glue、`ua`、pathを持つ和型）の`recheck`（非証明）側対応と、入力を持つ構成子どうしのcomposition。
+4. （完了）`recheck --claims`の表示を全212受理ユニット（1,823宣言）で検証し、`Show.lean`の2件のバグ
+   （2節オーバーロード`tag 29`未対応、`natrec`/`cases`の分岐ペア誤走査による`?0`出力）を修正して
+   フォールバック0件にし、`tools/recheck.sh`に自動検査を組み込んだ。
+5. （完了）`recheck --f1`（`recheck/Recheck/F1Bridge.lean`）で書き出しを証明付きF1検査器（`LyrenSoundness/F1/Checker.lean`）に接続した。212件の受理テストのうちF1内の136件を証明付きで受理（誤拒否0件・燃料切れ0件）、残り76件はF1外の機能で`unsupported`。`recheck/tests/`の19件も全件一致。
 
 ### 段階3: F1の無矛盾性と、証明付き検査器
 
@@ -729,21 +740,17 @@ Leanの規則集は、Lyrenの仕様のある版に対応します。mainが規�
 | Lyrenの版 | 実行は常に最新のmain。パッチを試すときだけ`lyr`を指定する |
 | levelの上限 | **未定。** 推奨は、まず固定の段数で証明し、超えたunitは検査器が拒否する |
 | 最初に公表する主張 | **未定。** 推奨はF1だけ。「`ua`と高階の和型を含まないunitについて」と明記する |
-| Lyren側の書き出し（段階2） | **未定。** 手元ではパッチで動いている。Lyrenに入れるには、ubugeeeiさんの合意が要る。提案する形式もまだ決めていない |
-| Glueのtransportの計算規則（段階0） | **未定。** 推奨は、規則集で「中の型と写像の線も面の上で一定」を前提にする。Lyrenが直せば、それに合わせる |
+| Lyren側の書き出し（段階2） | **提案中（[#7581](https://github.com/ubugeeei-prod/lyren/issues/7581)）。** 手元では`recheck/export.patch`＋`recheck/assemble.py`で単一・多モジュールともに動作。`lyren export 1`の設計案を[docs/export-v1-proposal.md](export-v1-proposal.md)にまとめ、Lyren側と相談中 |
+| Glueのtransportの計算規則（段階0） | **確定。** Lyren `8449cd2fa9`（Refs [#6912](https://github.com/ubugeeei-prod/lyren/issues/6912)）が「中の型が面上で動くときはtransportを止める」方式で修正済み |
 | このrepoのライセンス | **未定。** Kubusを写す時点で、MITの表示が必要になる |
 
 関係するLyrenのissueは、#12（独立な検査器）、#68（cubicalなkernel）、#4411（kernelの現状）です。
 
 ## 12. 次の一歩
 
-1. **[#6912](https://github.com/ubugeeei-prod/lyren/issues/6912)の返事を見る。** Glueのtransportの
-   規則を、規則集でどう書くかを決める。
-2. **段階2の残り（`recheck`とF1検査器の接続）。** 書き出しを`LyrenSoundness/F1/Checker.lean`に
-   渡して実unitを証明付きで検査できるようにする。書き出しの形式を項と主張だけに絞り、Lyrenに
-   提案する。
-3. **段階5（F2の無矛盾性と検査器）。** Kubusのcubical setsモデルを土台に、段階3の補題とLyrenとの差
-   （恒等型、数・順序、添字・相互再帰、`ua`／Glue、高階の和型）を順に足していく。
+1. **[#7581](https://github.com/ubugeeei-prod/lyren/issues/7581)（v1 書き出し形式）と [#7585](https://github.com/ubugeeei-prod/lyren/issues/7585)（`derive_projection`）の返答を受ける。** 合意が取れ次第、`lyren export 1`の実装・PRへ進む。
+2. **段階5（F2）の残差統合。** `LyrenSoundness/F2/`＋`audit/Audit/F2Sound.lean`でKubus上のF2コア（`ua`/Glue/`hcompU`・1D/2D HIT・`Nat`/`Bool`/`Le`・`1 ≤ 0`）を証明済み。残るLyren固有規則（多項式正規形算術・厳密`Id`・`flat`のパス引数構成子・添字付き／相互再帰和型）をKubusモデル本体へ直接拡張し、`recheck --f2`のカバレッジを広げる。
+3. **段階6（CI必須化と台帳）・段階7（canonicity、正規化、usage）。**
 
 ## 13. 出典
 

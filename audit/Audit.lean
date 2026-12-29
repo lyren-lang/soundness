@@ -1,4 +1,5 @@
 import LyrenSoundness.Base
+import Audit.F2Sound
 import Model.Minimal
 import Model.Whnf.Canon2
 

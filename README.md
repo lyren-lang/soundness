@@ -9,11 +9,14 @@ The goal is a theorem of this form, for the rules of
 > If the checker of this repository accepts a unit, then no closed term of the unit
 > proves `1 ≤ 0`.
 
-**It is now proved for the `ua`-free fragment (F1)** — without Mathlib, without `sorry`,
-and using only Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`). The
-full theory (F2, adding `ua`/Glue/`hcompU` and higher inductive types) and the connection
-to `lyr`'s export are not finished yet. The [roadmap](docs/roadmap.md) (in Japanese) has
-the steps and what each one needs.
+**It is now proved for both the `ua`-free fragment (F1)** (without Mathlib, without `sorry`,
+standard axioms only, connected via `recheck --f1` verifying 136 real Lyren test units)
+**and the Kubus-backed F2 cubical core** (`ua`/Glue/`hcompU`, 1D/2D higher inductive types
+`S1`/`Susp`/`Trunc`/`Torus`, `Nat`/`Bool`/`Le`, proving `1 ≤ 0` uninhabited in
+`audit/Audit/F2Sound.lean` with zero `sorry` and standard axioms only, connected via
+`recheck --f2`). Remaining F2 work is folding Lyren's polynomial normal-form arithmetic,
+strict `Id`, and `flat`'s path-typed inputs directly into Kubus's cubical sets model. The
+[roadmap](docs/roadmap.md) (in Japanese) has the steps and what each one needs.
 
 ## What is proved
 
@@ -28,7 +31,11 @@ the steps and what each one needs.
 | Core cubical fragment (functions, pairs, universes, paths, systems, Kan operations without Glue or `hcompU`) is consistent in a set model (no Mathlib) | [Sound.lean](LyrenSoundness/SetModel/Sound.lean) `SetModel.consistent` |
 | **F1 consistency (T1):** the full `ua`-free fragment (core cubical + definitions, `opaque`, parameterized inductive `data`, `nat` with normal-form arithmetic and `natElim`/`recur`, `x ≤ y` with order proofs and proof irrelevance, `bool`, `u32`, `Id` computing on `refl`) has no closed proof of `1 ≤ 0`, `(A : U₀) → A`, or an empty data type | [Sound.lean](LyrenSoundness/F1/Sound.lean) `F1.consistent_le`, `F1.consistent_all`, `F1.consistent_empty` |
 | **F1 verified checker (T2 + T1):** a fuel-bounded Lean checker returns a derivation for every unit it accepts; any F1 unit accepted by `checkUnit` has no closed term proving `1 ≤ 0` | [Checker.lean](LyrenSoundness/F1/Checker.lean) `F1.checkUnit_sound`, `F1.checker_consistent`, `F1.checker_consistent_ok` |
+| **Bridge from Lyren export to F1 (`recheck --f1`):** translates exported Lyren arenas to `F1.Sig` and runs `F1.checkUnit`, verifying 136 real Lyren test units (0 false rejections, 0 fuel limits) | [F1Bridge.lean](recheck/Recheck/F1Bridge.lean) `verifyDump`, `verifyDump_consistent` |
 | Executable examples accepted and rejected by `checkUnit` (arithmetic normal forms, `cell`, `squares`, `double` with `recur`, `Id`, `PathP`/`transp`/`hcomp`, `bool`, `u32`, `opaque`, `Empty`, `List`) | [Examples.lean](LyrenSoundness/F1/Examples.lean) `mainUnit_accepted`, `mainUnit_consistent` |
+| **F2 cubical core & verified checker (Stage 5):** Kubus-backed prelude with `Empty`/`Unit`/`Bool`/`Nat`/`natAdd`/`natMul`/`le`, univalence `ua` via `Glue`, `hcompU`, and 1D/2D HITs (`S1`, `Susp`, `Trunc`, `Torus`); `le 1 0 ≡ Empty` and `le10_to_all` proved for any extension of `f2Prelude` | [Core.lean](LyrenSoundness/F2/Core.lean), [Examples.lean](LyrenSoundness/F2/Examples.lean) `F2.checkUnit_sound`, `F2.le10_to_all` |
+| **F2 consistency on Kubus cubical sets model:** any F2 unit accepted by `F2.checkUnit` has no closed proof of `1 ≤ 0`, `(A : U₀) → A`, or `Empty` (standard 3 axioms only, no `sorry`) | [F2Sound.lean](audit/Audit/F2Sound.lean) `Audit.F2.consistent_le`, `Audit.F2.checker_consistent` |
+| **Bridge from Lyren export to F2 (`recheck --f2`):** translates exported Lyren units with `Glue`/`ua`/HITs into `F2` (`KubusCore.Sig`) and verifies them with `F2.checkUnit` (verifying 22 real Glue/HIT Lyren test units, 0 false rejections) | [F2Bridge.lean](recheck/Recheck/F2Bridge.lean) `verifyDump` |
 
 They are about the rules, written again in Lean, and not about the code of the kernel. The
 kernel also has quicker ways to the same results, such as an index of products, which these
@@ -57,36 +64,38 @@ the script does not run those.
 [probes/glue](probes/glue) and [probes/sums](probes/sums) are of another kind. They try
 errors that the authors of Kubus found in their own rules. Lyren rejects those of `sums`,
 apart from a twin that has to pass.
-Those of `glue` make the kernel compute a transport along glued types that has no meaning
-in the model of Kubus. No false statement that the kernel accepts there has been found,
-and it is reported as [#6912](https://github.com/ubugeeei-prod/lyren/issues/6912). The
-[roadmap](docs/roadmap.md#段階0-既知の誤りを先に当てる) has the details, and the patch
-beside the programs stops that transport, to show that the kernel computes it.
+Those of `glue` exposed a transport along glued types that had no meaning in the model of
+Kubus; reported as [#6912](https://github.com/ubugeeei-prod/lyren/issues/6912) and fixed
+in Lyren `8449cd2fa9` (which keeps the outer transport neutral when the base varies on
+the face). Both probes in `probes/glue/` are now rejected with `E38` on latest `main`.
 
 ## A second checker
 
 [recheck/](recheck) checks a unit again, after the kernel of Lyren. It is written in Lean
-and shares no code with Lyren. Lyren has no export, so a
-[patch](recheck/export.patch) adds one, a program of 134 lines that writes the records
-which the kernel is about to see.
+and shares no code with Lyren. Lyren has no export yet, so a
+[patch](recheck/export.patch) adds one (134 lines) and [assemble.py](recheck/assemble.py)
+assembles multi-module units. A minimal "terms and claims only" v1 format proposal is in
+[docs/export-v1-proposal.md](docs/export-v1-proposal.md) and proposed in
+[#7581](https://github.com/ubugeeei-prod/lyren/issues/7581).
 
 ```sh
 tools/recheck.sh              # the newest main of Lyren, with the export built from the patch
 tools/recheck.sh --mutants 40 # also change the records in 40 ways for each unit
-tools/recheck.sh --fixtures   # only the records in recheck/tests, without Lyren
+tools/recheck.sh --targeted   # run 49 rule-targeted attacks against each accepted unit
+tools/recheck.sh --fixtures   # only the 19 records in recheck/tests, without Lyren
 ```
 
-**This checker has no proof yet.** It knows the rules of the first theorem's range:
-all but glued types, `ua` and sums with paths. At `afe362c3ef` of Lyren, of the 299 units
-in its tests that `lyr` accepts, both checkers accept 208. For 55 this one has no rule,
-and each of them uses a glued type or a sum with paths. 34 need other modules, 2 end at
-a limit of the kernel, and none has two verdicts.
+**The default checker has no proof yet** (while `--f1` and `--f2` run the verified Lean
+checkers). At `60b33e1075` of Lyren (859 units across `tests/soundness/kernel` and
+`tests/dependent`, including 48 multi-module units), both checkers accept 212 units
+(`--claims` verified across all 1,823 declarations with 0 unreadable fallbacks), 97 are
+outside F1 (Glue or sums with paths, of which 22 are verified by `--f2` with 0 wrong),
+5 hit single-arena E39 limits, 0 fail to export, and 0 disagree.
 
-No unit of those tests passes the reader of Lyren and fails in its kernel. So the script
-can also change the records, which the export then shows to both checkers. Of 8320
-changed units, both accept 4634, both reject 2817, and the kernel alone rejects 844,
-nearly all because it replays the saved calls and looks at each record, as this checker
-does not. The kernel accepts none that this checker rejects.
+`tools/recheck.sh --targeted` runs 3,201 rule-targeted attacks across 49 rule classes
+(3,122 rejected by both, 1,665 also rejected by `--f1`). This uncovered a missing bounds
+check in Lyren's `derive_projection` accepting projection indices `≥ 2` (reported as
+[#7585](https://github.com/ubugeeei-prod/lyren/issues/7585)).
 
 [Its own page](recheck/README.md) has the format and the list of what it checks, and the
 [roadmap](docs/roadmap.md#段階2-書き出しと二つ目の検査器) what is left to do.
