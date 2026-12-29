@@ -390,6 +390,50 @@ theorem natV_inj : ∀ {m n : Nat}, natV.{u} m = natV.{u} n → m = n
   | _ + 1, 0, h => absurd h (pair_ne_empty _ _)
   | _ + 1, _ + 1, h => congrArg Nat.succ (natV_inj (pair_inj h).2)
 
+/-- The set `ω = {natV n | n : Nat}` of all encoded natural numbers. -/
+noncomputable def natSet : ZF.{u} := ofFn (ULift.{u, 0} Nat) (fun n => natV n.down)
+
+theorem mem_natSet {z : ZF.{u}} : z ∈ natSet.{u} ↔ ∃ n : Nat, z = natV n := by
+  rw [natSet, mem_ofFn]
+  exact ⟨fun ⟨⟨n⟩, h⟩ => ⟨n, h⟩, fun ⟨n, h⟩ => ⟨⟨n⟩, h⟩⟩
+
+/-- Image (replacement) `{f x | x ∈ D}`. -/
+noncomputable def replace (D : ZF.{u}) (f : ZF.{u} → ZF.{u}) : ZF.{u} :=
+  ofFn (Elem D) (fun e => f (val e))
+
+theorem mem_replace {D : ZF.{u}} {f : ZF.{u} → ZF.{u}} {z : ZF.{u}} :
+    z ∈ replace D f ↔ ∃ x ∈ D, z = f x := by
+  rw [replace, mem_ofFn]
+  constructor
+  · rintro ⟨e, rfl⟩; exact ⟨val e, val_mem e, rfl⟩
+  · rintro ⟨x, hx, rfl⟩; exact ⟨toElem hx, by rw [val_toElem]⟩
+
+/-- Union `⋃ x = {z | ∃ y ∈ x, z ∈ y}`. -/
+noncomputable def sUnion (x : ZF.{u}) : ZF.{u} :=
+  ofFn (Σ e : Elem x, Elem (val e)) (fun p => val p.2)
+
+theorem mem_sUnion {x z : ZF.{u}} : z ∈ sUnion x ↔ ∃ y ∈ x, z ∈ y := by
+  rw [sUnion, mem_ofFn]
+  constructor
+  · rintro ⟨⟨e, e'⟩, rfl⟩; exact ⟨val e, val_mem e, val_mem e'⟩
+  · rintro ⟨y, hy, hzy⟩
+    refine ⟨⟨toElem hy, toElem (by rwa [val_toElem hy])⟩, ?_⟩
+    rw [val_toElem]
+
+/-- Binary union `x ∪ y`. -/
+noncomputable def union (x y : ZF.{u}) : ZF.{u} := sUnion (upair x y)
+
+theorem mem_union {x y z : ZF.{u}} : z ∈ union x y ↔ z ∈ x ∨ z ∈ y := by
+  rw [union, mem_sUnion]
+  constructor
+  · rintro ⟨w, hw, hzw⟩
+    rcases mem_upair.1 hw with rfl | rfl
+    · exact .inl hzw
+    · exact .inr hzw
+  · rintro (h | h)
+    · exact ⟨x, mem_upair.2 (.inl rfl), h⟩
+    · exact ⟨y, mem_upair.2 (.inr rfl), h⟩
+
 /-- Tagged function value: `(tag, graph D f)` (never `empty`). -/
 noncomputable def lamV (tag D : ZF.{u}) (f : ZF.{u} → ZF.{u}) : ZF.{u} :=
   pair tag (graph D f)
@@ -495,6 +539,46 @@ theorem embed_natV : ∀ n : Nat, embed (natV.{u} n) = natV.{u + 1} n
   | 0 => embed_empty
   | n + 1 => by simp only [natV, embed_pair, embed_empty, embed_natV n]
 
+theorem embed_natSet : embed natSet.{u} = natSet.{u + 1} := by
+  apply ext; intro z
+  constructor
+  · intro hz
+    obtain ⟨w, hw, rfl⟩ := mem_embed_range hz
+    obtain ⟨n, rfl⟩ := mem_natSet.1 hw
+    exact mem_natSet.2 ⟨n, embed_natV n⟩
+  · intro hz
+    obtain ⟨n, rfl⟩ := mem_natSet.1 hz
+    rw [← embed_natV n]
+    exact mem_embed.2 (mem_natSet.2 ⟨n, rfl⟩)
+
+theorem embed_replace (D : ZF.{u}) (f : ZF.{u} → ZF.{u}) (F : ZF.{u + 1} → ZF.{u + 1})
+    (hf : ∀ x ∈ D, F (embed x) = embed (f x)) :
+    embed (replace D f) = replace (embed D) F := by
+  apply ext; intro z
+  constructor
+  · intro hz
+    obtain ⟨w, hw, rfl⟩ := mem_embed_range hz
+    obtain ⟨x, hx, rfl⟩ := mem_replace.1 hw
+    exact mem_replace.2 ⟨embed x, mem_embed.2 hx, (hf x hx).symm⟩
+  · intro hz
+    obtain ⟨x', hx', rfl⟩ := mem_replace.1 hz
+    obtain ⟨x, hx, rfl⟩ := mem_embed_range hx'
+    rw [hf x hx]
+    exact mem_embed.2 (mem_replace.2 ⟨x, hx, rfl⟩)
+
+theorem embed_sUnion (x : ZF.{u}) : embed (sUnion x) = sUnion (embed x) := by
+  apply ext; intro z
+  constructor
+  · intro hz
+    obtain ⟨w, hw, rfl⟩ := mem_embed_range hz
+    obtain ⟨y, hy, hwy⟩ := mem_sUnion.1 hw
+    exact mem_sUnion.2 ⟨embed y, mem_embed.2 hy, mem_embed.2 hwy⟩
+  · intro hz
+    obtain ⟨y', hy', hzy'⟩ := mem_sUnion.1 hz
+    obtain ⟨y, hy, rfl⟩ := mem_embed_range hy'
+    obtain ⟨w, hwy, rfl⟩ := mem_embed_range hzy'
+    exact mem_embed.2 (mem_sUnion.2 ⟨y, hy, hwy⟩)
+
 theorem embed_sep (P : ZF.{u + 1} → Prop) (x : ZF.{u}) :
     embed (sep (fun y => P (embed y)) x) = sep P (embed x) := by
   apply ext; intro z
@@ -598,12 +682,23 @@ abbrev V := ZF.{5}
 structure Level (U : V) : Prop where
   empty_mem : ZF.empty ∈ U
   natV_mem : ∀ n, ZF.natV n ∈ U
+  natSet_mem : ZF.natSet ∈ U
+  upair_mem : ∀ {x y}, x ∈ U → y ∈ U → ZF.upair x y ∈ U
   pair_mem : ∀ {x y}, x ∈ U → y ∈ U → ZF.pair x y ∈ U
   sep_mem : ∀ (P : V → Prop) {x}, x ∈ U → ZF.sep P x ∈ U
+  replace_mem : ∀ {D} {F : V → V}, D ∈ U → (∀ x ∈ D, F x ∈ U) → ZF.replace D F ∈ U
+  sUnion_mem : ∀ {x}, x ∈ U → ZF.sUnion x ∈ U
   graph_mem : ∀ {D} {F : V → V}, D ∈ U → (∀ x ∈ D, F x ∈ U) → ZF.graph D F ∈ U
   piEl_mem : ∀ {tag D} {E : V → V}, tag ∈ U → D ∈ U → (∀ x ∈ D, E x ∈ U) → ZF.piEl tag D E ∈ U
   sigmaEl_mem : ∀ {tag D} {E : V → V}, tag ∈ U → D ∈ U → (∀ x ∈ D, E x ∈ U) → ZF.sigmaEl tag D E ∈ U
   trans_mem : ∀ {x y}, x ∈ y → y ∈ U → x ∈ U
+
+theorem Level.singleton_mem {U : V} (hU : Level U) {x : V} (hx : x ∈ U) : ZF.singleton x ∈ U :=
+  hU.upair_mem hx hx
+
+theorem Level.union_mem {U : V} (hU : Level U) {x y : V} (hx : x ∈ U) (hy : y ∈ U) :
+    ZF.union x y ∈ U :=
+  hU.sUnion_mem (hU.upair_mem hx hy)
 
 /-- An embedding between set universes preserving all our constructors. -/
 private structure Embed (e : ZF.{u} → ZF.{v}) : Prop where
@@ -612,8 +707,12 @@ private structure Embed (e : ZF.{u} → ZF.{v}) : Prop where
   range : ∀ {x z}, z ∈ e x → ∃ y, y ∈ x ∧ z = e y
   empty : e ZF.empty = ZF.empty
   natV : ∀ n, e (ZF.natV n) = ZF.natV n
+  natSet : e ZF.natSet = ZF.natSet
+  upair : ∀ x y, e (ZF.upair x y) = ZF.upair (e x) (e y)
   pair : ∀ x y, e (ZF.pair x y) = ZF.pair (e x) (e y)
   sep : ∀ (P : ZF.{v} → Prop) x, e (ZF.sep (fun y => P (e y)) x) = ZF.sep P (e x)
+  replace : ∀ D f F, (∀ x ∈ D, F (e x) = e (f x)) → e (ZF.replace D f) = ZF.replace (e D) F
+  sUnion : ∀ x, e (ZF.sUnion x) = ZF.sUnion (e x)
   graph : ∀ D f F, (∀ x ∈ D, F (e x) = e (f x)) → e (ZF.graph D f) = ZF.graph (e D) F
   piEl : ∀ tag D f E, (∀ x ∈ D, E (e x) = e (f x)) →
     e (ZF.piEl tag D f) = ZF.piEl (e tag) (e D) E
@@ -626,8 +725,12 @@ private theorem embed_step : Embed (ZF.embed : ZF.{u} → ZF.{u + 1}) where
   range := ZF.mem_embed_range
   empty := ZF.embed_empty
   natV := ZF.embed_natV
+  natSet := ZF.embed_natSet
+  upair := ZF.embed_upair
   pair := ZF.embed_pair
   sep := ZF.embed_sep
+  replace := ZF.embed_replace
+  sUnion := ZF.embed_sUnion
   graph := ZF.embed_graph
   piEl := ZF.embed_piEl
   sigmaEl := ZF.embed_sigmaEl
@@ -642,8 +745,22 @@ private theorem embed_comp {e₁ : ZF.{u} → ZF.{v}} {e₂ : ZF.{v} → ZF.{w}}
     exact ⟨z, hz, rfl⟩
   empty := by rw [h₁.empty, h₂.empty]
   natV n := by rw [h₁.natV, h₂.natV]
+  natSet := by rw [h₁.natSet, h₂.natSet]
+  upair x y := by rw [h₁.upair, h₂.upair]
   pair x y := by rw [h₁.pair, h₂.pair]
   sep P x := by rw [← h₂.sep P (e₁ x), ← h₁.sep (fun y => P (e₂ y)) x]
+  replace D f F hf := by
+    let G : ZF.{v} → ZF.{v} := fun y =>
+      if h : ∃ x ∈ D, y = e₁ x then e₁ (f (Classical.choose h)) else ZF.empty
+    have hG : ∀ x ∈ D, G (e₁ x) = e₁ (f x) := fun x hx => by
+      have hex : ∃ x' ∈ D, e₁ x = e₁ x' := ⟨x, hx, rfl⟩
+      simp only [G, dif_pos hex]
+      exact congrArg (fun z => e₁ (f z)) (h₁.inj (Classical.choose_spec hex).2).symm
+    rw [h₁.replace D f G hG, h₂.replace (e₁ D) G F]
+    intro y hy
+    obtain ⟨x, hx, rfl⟩ := h₁.range hy
+    rw [hG x hx, hf x hx]
+  sUnion x := by rw [h₁.sUnion, h₂.sUnion]
   graph D f F hf := by
     let G : ZF.{v} → ZF.{v} := fun y =>
       if h : ∃ x ∈ D, y = e₁ x then e₁ (f (Classical.choose h)) else ZF.empty
@@ -683,6 +800,12 @@ private theorem level_of_embed {e : ZF.{u} → V} (he : Embed e) {U : V}
     (hU : ∀ z : V, z ∈ U ↔ ∃ x : ZF.{u}, z = e x) : Level U where
   empty_mem := (hU _).2 ⟨ZF.empty, he.empty.symm⟩
   natV_mem n := (hU _).2 ⟨ZF.natV n, (he.natV n).symm⟩
+  natSet_mem := (hU _).2 ⟨ZF.natSet, he.natSet.symm⟩
+  upair_mem := by
+    intro _ _ hx hy
+    obtain ⟨x, rfl⟩ := (hU _).1 hx
+    obtain ⟨y, rfl⟩ := (hU _).1 hy
+    exact (hU _).2 ⟨ZF.upair x y, (he.upair x y).symm⟩
   pair_mem := by
     intro _ _ hx hy
     obtain ⟨x, rfl⟩ := (hU _).1 hx
@@ -692,6 +815,19 @@ private theorem level_of_embed {e : ZF.{u} → V} (he : Embed e) {U : V}
     intro P _ hx
     obtain ⟨x, rfl⟩ := (hU _).1 hx
     exact (hU _).2 ⟨ZF.sep (fun y => P (e y)) x, (he.sep P x).symm⟩
+  replace_mem := by
+    intro _ F hD hF
+    obtain ⟨D, rfl⟩ := (hU _).1 hD
+    have hpre : ∀ x ∈ D, ∃ y : ZF.{u}, F (e x) = e y := fun x hx =>
+      (hU _).1 (hF (e x) (he.mem.2 hx))
+    let f : ZF.{u} → ZF.{u} := fun x => if h : x ∈ D then Classical.choose (hpre x h) else ZF.empty
+    have hf : ∀ x ∈ D, F (e x) = e (f x) := fun x hx => by
+      simp only [f, dif_pos hx]; exact Classical.choose_spec (hpre x hx)
+    exact (hU _).2 ⟨ZF.replace D f, (he.replace D f F hf).symm⟩
+  sUnion_mem := by
+    intro _ hx
+    obtain ⟨x, rfl⟩ := (hU _).1 hx
+    exact (hU _).2 ⟨ZF.sUnion x, (he.sUnion x).symm⟩
   graph_mem := by
     intro _ F hD hF
     obtain ⟨D, rfl⟩ := (hU _).1 hD
