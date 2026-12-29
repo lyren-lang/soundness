@@ -1,5 +1,9 @@
 import LyrenSoundness.Base
 import Audit.F2Sound
+import Audit.F2Model.Discrete
+import Audit.F2Model.StrictId
+import Audit.F2Model.IndexedMutual
+import Audit.F2Model.HigherHIT
 import Model.Minimal
 import Model.Whnf.Canon2
 

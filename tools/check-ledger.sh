@@ -101,6 +101,33 @@ for thm in \
     fi
 done
 
+for entry in \
+    "Discrete.lean:fib_discreteC" \
+    "Discrete.lean:natSem_sameNumber_eq" \
+    "Discrete.lean:leSem_irr" \
+    "Discrete.lean:leSem_proves" \
+    "Discrete.lean:leSem_refuted" \
+    "StrictId.lean:fib_idC" \
+    "StrictId.lean:idElimV_mem" \
+    "StrictId.lean:idElimV_refl" \
+    "IndexedMutual.lean:fib_fordedC" \
+    "IndexedMutual.lean:fordedCon_mem" \
+    "IndexedMutual.lean:fordedElim_beta" \
+    "IndexedMutual.lean:fib_mutualLeft" \
+    "IndexedMutual.lean:fib_mutualRight" \
+    "HigherHIT.lean:fib_quotientC" \
+    "HigherHIT.lean:classV_nat" \
+    "HigherHIT.lean:spokePath_mem" \
+    "HigherHIT.lean:flatPath_mem" \
+    "HigherHIT.lean:quotientElim_beta"; do
+    file="${entry%%:*}"
+    thm="${entry##*:}"
+    if ! grep -q "#guard_msgs in #print axioms $thm" "$root/audit/Audit/F2Model/$file"; then
+        echo "ledger-check: missing axiom guard for $thm in audit/Audit/F2Model/$file"
+        fail=1
+    fi
+done
+
 if [ "$fail" -eq 0 ]; then
     echo "ledger-check: ok (kubus=${rev_main:0:10}, lean=$tc, zero sorry/axiom/native_decide, all axiom guards present)"
 else

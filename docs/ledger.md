@@ -48,6 +48,21 @@ Every theorem below is checked automatically by `#guard_msgs in #print axioms` i
 | `Audit.F2.canonicity_bool` / `checker_canonicity_bool` | `audit/Audit/F2Sound.lean` | **Stage 7 (`Bool` canonicity):** Every closed `t : Bool` in an accepted F2 unit is judgmentally equal to `bfalse` or `btrue` | `[propext, Classical.choice, Quot.sound]` |
 | `Audit.F2.canonicity_nat` / `checker_canonicity_nat` / `checker_canonicity_u32` | `audit/Audit/F2Sound.lean` | **Stage 7 (`Nat`/`U32` canonicity):** Every closed `t : Nat` / `t : U32` in an accepted F2 unit is judgmentally equal to `natLit n` / `u32Lit n` | `[propext, Classical.choice, Quot.sound]` |
 
+### 2.3 F2 Cubical Sets Model Extensions (`audit/Audit/F2Model/` — directly in Kubus `Model.Fib`)
+
+All four Lyren-specific extensions beyond base Kubus are constructed and proved fibrant (`Model.Fib`) directly inside Kubus's cubical sets model (`Model.Fib`, `Model.PathFib`, `Model.SigmaFib`, `Model.Cube`), with strict computation rules and `#guard_msgs in #print axioms`:
+
+| Theorem | Module | Statement | Axioms |
+| --- | --- | --- | --- |
+| `Audit.F2Model.fib_discreteC` / `discrete_tube_const` | `audit/Audit/F2Model/Discrete.lean` | Cubical discreteness: constant presheaves satisfy all 9 `Model.Fib` axioms; every `TubeOK` tube is constant | `[propext, Classical.choice, Quot.sound]` |
+| `Audit.F2Model.natSem_sameNumber_eq` / `natRecSem_recur` | `audit/Audit/F2Model/Discrete.lean` | Discrete `Nat` in `Model.Fib` validates Lyren's polynomial normal-form equality (`sameNumber`) and `recur` step | `[propext, Classical.choice, Quot.sound]` |
+| `Audit.F2Model.fib_leSemC` / `leSem_irr` / `leSem_proves` / `leSem_refuted` / `leSem_10_empty` | `audit/Audit/F2Model/Discrete.lean` | Discrete order types `x ≤ y` in `Model.Fib` validate proof irrelevance, `Numbers.Proves`, `Numbers.refuted`, and `1 ≤ 0` uninhabitability | `[propext, Classical.choice, Quot.sound]` |
+| `Audit.F2Model.fib_idC` / `sieve_isCof` | `audit/Audit/F2Model/StrictId.lean` | CCHM Section 9.1 strict `Id A a0 a1` (`(p, ψ)` pairs) satisfies all 9 `Model.Fib` axioms (with full Kleene sieve representability) | `[propext, Classical.choice, Quot.sound]` |
+| `Audit.F2Model.idElimV_mem` / `idElimV_refl` | `audit/Audit/F2Model/StrictId.lean` | Strict `J`-eliminator `idElimV` is well-typed and reduces **strictly on the nose** on `refl` (`idElimV m L d (reflV m a) = d`) | `[propext, Classical.choice, Quot.sound]` |
+| `Audit.F2Model.fib_fordedC` / `fordedCon_mem` / `fordedElim_beta` | `audit/Audit/F2Model/IndexedMutual.lean` | Indexed inductive families via strict-`Id` fording (`Σ (x : A), Id I (idx x) y`) are fibrant (`Model.Fib`) with strict constructor β-reduction | `[propext, Classical.choice, Quot.sound]` |
+| `Audit.F2Model.fib_mutualLeft` / `fib_mutualRight` | `audit/Audit/F2Model/IndexedMutual.lean` | Mutual inductive groups modeled as fibers over discrete 2-tag `tag2C` are fibrant (`Model.Fib`) | `[propext, Classical.choice, Quot.sound]` |
+| `Audit.F2Model.fib_quotientC` / `classV_nat` / `spokePath_mem` / `flatPath_mem` / `quotientElim_beta` | `audit/Audit/F2Model/HigherHIT.lean` | Set-quotient HIT (`class`, `related`, hub-and-spokes `hub`/`spoke` from `std/proof/quotient.lyr`, and 2D `flat` set-truncation) is fibrant (`Model.Fib`) with natural `classV` and strict `quotientElim` β-reduction | `[propext, Classical.choice, Quot.sound]` |
+
 ## 3. Empirical Cross-Checks (at Lyren `60b33e1075`)
 
 | Suite | Command | Result |
@@ -76,5 +91,5 @@ See [rules-correspondence.md](rules-correspondence.md) for the complete 1-to-1 b
 
 1. **Lean 4 kernel & standard 3 axioms** (`propext`, `Classical.choice`, `Quot.sound`) + compiled Lean runtime executing `F1.checkUnit` / `F2.checkUnit`.
 2. **T3 (elaborator fidelity):** `F1Bridge` and `F2Bridge` are untrusted translators whose output is verified from scratch by `F1.checkUnit` / `F2.checkUnit`, so translation bugs cannot break soundness; however, verifying that an exported claim matches the human-intended source claim relies on `recheck --claims` inspection and minimal export (`lyren export 1`, [#7581](https://github.com/ubugeeei-prod/lyren/issues/7581)).
-3. **Remaining F2 model gaps:** Lyren's polynomial normal-form arithmetic, strict `refl`-computing `Id`, `flat` (path-typed constructor arguments), level polymorphism (41 multi-module `std` units), and indexed/mutual sums are proved in F1 (where applicable) or checked by `recheck`, and remain to be folded directly into Kubus's cubical sets model.
+3. **Remaining F2 syntax/checker wiring gap:** The cubical sets semantics (`Model.Fib` + strict computation rules) for all four Lyren extensions beyond base Kubus—polynomial normal-form arithmetic & order types (`Discrete.lean`), CCHM 9.1 strict `refl`-computing `Id` (`StrictId.lean`), indexed fording & mutual inductive groups (`IndexedMutual.lean`), and set-quotient / hub-and-spokes / 2D `flat` HITs (`HigherHIT.lean`)—are now formally proved in `audit/Audit/F2Model/` with zero `sorry` and standard 3 axioms only. What remains to make `F2.checkUnit` directly accept those constructs without monomorphization or prelude encoding is extending `KubusCore`'s syntax, `Kernel.checkSig`, and `Model.Sound`/`Model.Whnf` evaluation proofs to wire in these four new type formers (plus unbounded universe polymorphism beyond a single ZF Grothendieck level).
 4. **Remaining Stage 7 obligations:** normalization / decidability of conversion, and usage/erasure correctness (currently usage is erased in F1/F2 soundness since it only restricts acceptance).
