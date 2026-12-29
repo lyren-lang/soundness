@@ -1,0 +1,11 @@
+// rule: an order that zero satisfies has no refutation
+// lean: Examples, refuted n 0 = false
+// expect: rejected E37
+let env.core.(
+  bool.(false, true),
+  num.(nat),
+  proof.(elim),
+)
+
+let wrong : ∀ (n : nat) -> n ≤ 0 -> true = false :=
+  | n h -> elim (| (_h : n ≤ 0) -> true = false) h

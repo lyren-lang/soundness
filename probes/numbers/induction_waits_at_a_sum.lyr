@@ -1,0 +1,9 @@
+// rule: an induction at a sum without a numeral takes no step
+// lean: Induction.split
+// expect: rejected E38
+let env.core.(num.(nat), proof.(elim, refl))
+
+let double : nat -> nat := elim (| (n : nat) -> nat) 0 (| (n r : nat) -> r + 2)
+
+let wrong : ∀ (m n : nat) -> double (m + n) = double m + double n :=
+  | m n -> refl

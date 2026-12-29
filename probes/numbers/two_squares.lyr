@@ -1,0 +1,7 @@
+// rule: a product of two proofs, then counting
+// lean: Examples.squares
+// expect: accepted
+let env.core.num.(nat)
+
+let squares : ∀ (a b : nat) -> a ≤ b -> 2 * a * b ≤ a * a + b * b :=
+  | a b h -> h * h

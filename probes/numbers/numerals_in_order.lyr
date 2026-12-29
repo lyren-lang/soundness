@@ -1,0 +1,6 @@
+// rule: a larger numeral is not below a smaller one
+// lean: Examples, le 5 3 = false
+// expect: rejected E38
+let env.core.(num.(nat), proof.(refl))
+
+let wrong : 5 ≤ 3 := refl

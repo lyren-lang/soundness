@@ -1,0 +1,7 @@
+// rule: a sum and a multiple of proofs, then counting
+// lean: Examples.cell
+// expect: accepted
+let env.core.num.(nat)
+
+let cell : ∀ (i j w h : nat) -> i < h -> j < w -> i * w + j < h * w :=
+  | i j w h p q -> w * p + q

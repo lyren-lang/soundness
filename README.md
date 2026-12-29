@@ -28,6 +28,21 @@ kernel also has quicker ways to the same results, such as an index of products, 
 functions leave out. Factors are compared by a test that is assumed to be right.
 [Axioms.lean](LyrenSoundness/Axioms.lean) lists what each theorem rests on.
 
+## Against the kernel itself
+
+The proofs are about rules that were written again in Lean. [probes/](probes) has programs
+of Lyren for the same rules, each with the verdict that the Lean side gives, and
+`tools/probe.sh` runs them through `lyr check --dependent`:
+
+```sh
+tools/probe.sh                # the newest main of Lyren, fetched and booted first
+tools/probe.sh --lyr PATH     # a lyr that you built, to try a patch or a fix
+```
+
+The first form keeps a clone of its own in `.lyren` and moves it to `origin/main` at each
+run, so a result is always about the Lyren of that moment. It prints the commit. The
+workflow `probes` runs it for each change and once a day.
+
 ## The base
 
 Paths, transport, composition, glued types, universes and higher sums come from

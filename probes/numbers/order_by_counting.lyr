@@ -1,0 +1,7 @@
+// rule: refl proves an order that holds product by product
+// lean: Examples, le m (3 * m + n)
+// expect: accepted
+let env.core.(num.(nat), proof.(refl))
+
+let right : ∀ (m n : nat) -> m ≤ 3 * m + n :=
+  | m n -> refl
