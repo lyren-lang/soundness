@@ -1,0 +1,12 @@
+name = "lyren-soundness"
+defaultTargets = ["LyrenSoundness"]
+
+[[lean_lib]]
+name = "LyrenSoundness"
+
+# The cubical theory, its verified checker and its metatheory. It needs no Mathlib.
+# The model, which does, is a package of its own in audit/.
+[[require]]
+name = "kubus"
+git = "https://github.com/mitschabaude-bot/kubus"
+rev = "3e301e1e93bd370d69f92133f05eebde36254c7f"

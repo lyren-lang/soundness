@@ -1,0 +1,16 @@
+{"version": "1.2.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"url": "https://github.com/mitschabaude-bot/kubus",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "3e301e1e93bd370d69f92133f05eebde36254c7f",
+   "name": "kubus",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "3e301e1e93bd370d69f92133f05eebde36254c7f",
+   "inherited": false,
+   "configFile": "lakefile.toml"}],
+ "name": "«lyren-soundness»",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

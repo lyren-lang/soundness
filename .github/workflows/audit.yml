@@ -1,0 +1,25 @@
+# Builds the model of Kubus and checks the axioms of its theorems. That takes up to a few
+# hours, so it runs only when the base changes or when somebody asks for it.
+name: audit
+
+on:
+  push:
+    branches: [main]
+    paths: ["audit/**", ".github/workflows/audit.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: audit
+          use-mathlib-cache: true
+          test: false
+          lint: false

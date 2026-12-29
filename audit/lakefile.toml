@@ -1,0 +1,13 @@
+name = "audit"
+defaultTargets = ["Audit"]
+
+[[lean_lib]]
+name = "Audit"
+
+# The model of Kubus, which brings Mathlib. Keep the revision equal to the one of the
+# lakefile above.
+[[require]]
+name = "model"
+git = "https://github.com/mitschabaude-bot/kubus"
+rev = "3e301e1e93bd370d69f92133f05eebde36254c7f"
+subDir = "model"
