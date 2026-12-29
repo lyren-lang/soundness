@@ -124,6 +124,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 : > "$work/accepted"
 : > "$work/f1_accepted"
+: > "$work/f2_accepted"
 : > "$work/reasons"
 units=0 before=0 apart=0 agreed=0 open=0 wrong=0 limits=0
 f1_ver=0 f1_unsup=0 f1_lim=0 f1_wrong=0
@@ -192,7 +193,9 @@ while IFS= read -r file; do
                 f2_st=0
                 timeout 15 "$recheck" --f2 "$work/records" > "$work/f2_lines" 2>&1 || f2_st=$?
                 case $f2_st in
-                    0) f2_ver=$((f2_ver + 1)) ;;
+                    0)
+                        f2_ver=$((f2_ver + 1))
+                        echo "$name" >> "$work/f2_accepted" ;;
                     2) f2_unsup=$((f2_unsup + 1)) ;;
                     3 | 124) f2_lim=$((f2_lim + 1)) ;;
                     *)
@@ -205,18 +208,42 @@ while IFS= read -r file; do
             echo "$name: $kernel, but $ours (status $status)"
             sed -n 's/^rejected /    /p' "$work/lines" | head -n 3 ;;
     esac
-done < <(find "$tree/tests/soundness/kernel" "$tree/tests/dependent" -name '*.lyr' | sort)
+done < <(find "$tree/tests/soundness/kernel" "$tree/tests/dependent" \
+    "$tree/lyren/compiler/examples/dependent" "$tree/lyren/std/proof" \
+    -name '*.lyr' ! -name '.*' | sort)
 
 sort -o "$work/accepted" "$work/accepted"
+sort -o "$work/f1_accepted" "$work/f1_accepted"
+sort -o "$work/f2_accepted" "$work/f2_accepted"
 lost=0
+f1_lost=0
+f2_lost=0
 if [ -n "$update" ]; then
     cp "$work/accepted" "$root/recheck/accepted.txt"
-elif [ -f "$root/recheck/accepted.txt" ]; then
-    while IFS= read -r name; do
-        [ -f "$tree/$name" ] || { echo "$name: gone from Lyren"; continue; }
-        lost=$((lost + 1))
-        echo "$name: was accepted by both, and is not now"
-    done < <(comm -13 "$work/accepted" "$root/recheck/accepted.txt")
+    cp "$work/f1_accepted" "$root/recheck/f1_verified.txt"
+    cp "$work/f2_accepted" "$root/recheck/f2_verified.txt"
+else
+    if [ -f "$root/recheck/accepted.txt" ]; then
+        while IFS= read -r name; do
+            [ -f "$tree/$name" ] || { echo "$name: gone from Lyren"; continue; }
+            lost=$((lost + 1))
+            echo "$name: was accepted by both, and is not now"
+        done < <(comm -13 "$work/accepted" "$root/recheck/accepted.txt")
+    fi
+    if [ -f "$root/recheck/f1_verified.txt" ]; then
+        while IFS= read -r name; do
+            [ -f "$tree/$name" ] || { echo "$name: gone from Lyren"; continue; }
+            f1_lost=$((f1_lost + 1))
+            echo "$name: was verified by --f1, and is not now"
+        done < <(comm -13 "$work/f1_accepted" "$root/recheck/f1_verified.txt")
+    fi
+    if [ -f "$root/recheck/f2_verified.txt" ]; then
+        while IFS= read -r name; do
+            [ -f "$tree/$name" ] || { echo "$name: gone from Lyren"; continue; }
+            f2_lost=$((f2_lost + 1))
+            echo "$name: was verified by --f2, and is not now"
+        done < <(comm -13 "$work/f2_accepted" "$root/recheck/f2_verified.txt")
+    fi
 fi
 
 echo "$units units: $before rejected before the kernel, $agreed with the same verdict," \
@@ -226,7 +253,7 @@ echo "verified F1 (--f1 on accepted units): $f1_ver verified, $f1_unsup outside 
 echo "verified F2 (--f2 on Glue/HIT units): $f2_ver verified, $f2_unsup outside F2 bridge, $f2_lim at limit, $f2_wrong wrong"
 echo "without a rule:"
 sed 's/^[^:]*: //' "$work/reasons" | sort | uniq -c | sort -rn | sed 's/^/  /'
-[ "$wrong" -eq 0 ] && [ "$lost" -eq 0 ] && [ "$f1_wrong" -eq 0 ] && [ "$f2_wrong" -eq 0 ] || exit 1
+[ "$wrong" -eq 0 ] && [ "$lost" -eq 0 ] && [ "$f1_wrong" -eq 0 ] && [ "$f2_wrong" -eq 0 ] && [ "$f1_lost" -eq 0 ] && [ "$f2_lost" -eq 0 ] || exit 1
 [ "$mutants" -gt 0 ] || [ -n "$targeted" ] || exit 0
 
 # The export takes changes to the records behind a zero byte: on each line an address

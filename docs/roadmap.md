@@ -27,19 +27,19 @@ kernel）が健全であることを、Leanで証明するための計画です�
 
 ## 1. 今どこにいるか
 
-**F1（`ua`・`hcompU`・高階の和型を除いた範囲）と、Kubus 土台上の F2 コア（`ua`・Glue・`hcompU`・1D/2D 高階和型・`Nat`/`Bool`/`Le`/`U32`・`1 ≤ 0`）について、目標の定理と段階 7 の `Bool`/`Nat` canonicity を証明済みです。**
-F1 は Mathlib なし・`sorry` なし・標準 3 公理のみで完結し、`recheck --f1` で実テスト 143 件を証明付きで検証済みです。F2 は Kubus の cubical sets モデル上で `Audit.F2.consistent_le` / `checker_consistent` および `canonicity_bool` / `canonicity_nat`（`sorry` なし・標準 3 公理のみ）を証明済みで、`recheck --f2` で Lyren の Glue/HIT テスト 51 件を証明付き検証しています（計 194 件・誤拒否 0 件）。台帳は [docs/ledger.md](ledger.md) にまとめています。残る F2 固有課題は、Lyren の多項式算術・厳密 `Id`・`flat`（2次元パス入力構成子）を Kubus のモデル本体に直接統合する拡張です。
+**F1（`ua`・`hcompU`・高階の和型を除いた範囲）と、Kubus 土台上の F2 コア（`ua`・Glue・`hcompU`・1D/2D 高階和型・`Nat`/`Bool`/`Le`/`U32`・`1 ≤ 0`・一般の `a > b`・`true ≠ false`）について、目標の定理と段階 7 の `Bool`/`Nat`/`U32` canonicity を証明済みです。**
+Lyren のテスト・依存例・標準証明ライブラリ `std/proof` の全 **943 件**を CI で自動検査し、`recheck --f1` で **151 件**、`recheck --f2` で **61 件**の計 **212 件**を証明付きで検証済み（誤拒否 0 件、ロックファイルで回帰検知）。規則対応表は [docs/rules-correspondence.md](rules-correspondence.md)、台帳は [docs/ledger.md](ledger.md)、Lyren 側 CI 統合ガイドは [docs/lyren-ci-integration.md](lyren-ci-integration.md) にまとめています。
 
 | 段階 | 内容 | 状態 |
 |---|---|---|
 | 0 | 他の検査器で見つかった規則の誤りを、Lyrenに当てる | **完了。** 19件すべてを調べた。該当した1件（Glueのtransport、[#6912](https://github.com/ubugeeei-prod/lyren/issues/6912)）はLyren `8449cd2fa9`で修正・クローズ済み（`probes/glue/`も更新済み）。18件は該当しない |
-| 1 | 規則を一つのLeanの定義にまとめる | F1の規則集（`LyrenSoundness/F1/`）を完了。F2コアはKubus（`KubusCore`＋`LyrenSoundness/F2/`）を利用 |
-| 2 | 検査済みの項の書き出しと、二つ目の検査器 | **完了条件達成。** 単一ファイル＋多モジュール（`recheck/assemble.py`で48件を展開、`apart = 0`）の計859件で食い違い0件（両方受理212件、`--claims` 1,823宣言すべてフォールバック0件）。狙い撃ち攻撃（`recheck/targeted.py`・49規則・3,201件）で`derive_projection`の射影番号≥2未検査を発見し[#7585](https://github.com/ubugeeei-prod/lyren/issues/7585)で報告。`recheck --f1`で143件を証明付き検証。v1書き出し形式（`lyren export 1`）を[docs/export-v1-proposal.md](export-v1-proposal.md)にまとめ[#7581](https://github.com/ubugeeei-prod/lyren/issues/7581)で相談済み |
+| 1 | 規則を一つのLeanの定義にまとめる | **完了条件達成。** F1規則集（`LyrenSoundness/F1/`）＋F2コア（`KubusCore`＋`LyrenSoundness/F2/`）に加え、[docs/rules-correspondence.md](rules-correspondence.md)に`derive_step`・`convertible`・`moved_at`・`composed_at`全分岐の1対1対応表（対応規則／範囲外印）を完成 |
+| 2 | 検査済みの項の書き出しと、二つ目の検査器 | **完了条件達成。** `tests/`＋`examples/dependent/`＋`std/proof/`の全943件（`recheck/assemble.py`で多モジュール展開、`not exported = 0`）で食い違い0件（両方受理232件、`--claims`フォールバック0件）。狙い撃ち攻撃（`recheck/targeted.py`・49規則・3,201件）で`derive_projection`の射影番号≥2未検査を発見し[#7585](https://github.com/ubugeeei-prod/lyren/issues/7585)で報告。`recheck --f1`で151件を証明付き検証。v1書き出し形式（`lyren export 1`）を[docs/export-v1-proposal.md](export-v1-proposal.md)にまとめ[#7581](https://github.com/ubugeeei-prod/lyren/issues/7581)で相談済み |
 | 3 | `ua`を除いた範囲（F1）の無矛盾性と、証明付き検査器 | **完了。** Mathlibなしの集合モデルでF1全体の無矛盾性（T1：`consistent_le`等）を証明し、導出を返す検査器（T2：`checkUnit_sound`）と目標定理（`checker_consistent`）を証明済み。標準3公理のみで、`sorry`なし |
 | 4 | 土台にするKubusの監査 | **完了。** モデルのビルドと公理の検査はCIで成功。定理の文を読み、気づいた点を書いた。判定の比較は最初の15個が一致 |
-| 5 | 全体の無矛盾性と検査器（F2） | **コア完成・接続済み。** `LyrenSoundness/F2/`（`Empty`/`Unit`/`Bool`/`Nat`/`U32`/`natAdd`/`natMul`/`le`/`ua`(Glue)/`S1`/`Susp`/`Trunc`/2D `Torus`）と`audit/Audit/F2Sound.lean`（`consistent_le`・`checker_consistent`、`sorry`なし・標準3公理のみ）を証明済み。`recheck --f2`で実Glue/HITユニット51件を証明付き検証（誤拒否0件・制限1件）。残りはLyren多項式算術・厳密`Id`・`flat`のモデル本体への直接統合 |
-| 6 | CIで必須の検査にする | **進行中（台帳・CI整備済み）。** [docs/ledger.md](ledger.md)に台帳を作成。`check.yml`（22件のF1+F2フィクスチャ）・`audit.yml`（`F2/**`も監視）・`probes.yml`を整備済み。Lyren側CIでの必須化は[#7581](https://github.com/ubugeeei-prod/lyren/issues/7581)合意後 |
-| 7 | canonicity、正規化、usage | **F2の`Bool`/`Nat` canonicityを証明済み。** `audit/Audit/F2Sound.lean`で`canonicity_bool`・`canonicity_nat`・`checker_canonicity_bool`・`checker_canonicity_nat`（標準3公理のみ、`sorry`なし）を証明済み。正規化・usage消去は未着手 |
+| 5 | 全体の無矛盾性と検査器（F2） | **コア完成・接続済み（一部Lyren独自規則のモデル統合が残差）。** `LyrenSoundness/F2/`（`Core.lean`＋`NumbersBridge.lean`）と`audit/Audit/F2Sound.lean`で`1 ≤ 0`・任意の`a > b`・`Numbers.refuted`・`true ≠ false`の無矛盾性を標準3公理のみ・`sorry`なしで証明済み。レベル多相の単相化＋`pelim`＋`natrec`＋`U32`を含む`recheck --f2`で実Glue/HITユニット61件を証明付き検証（誤拒否0件）。残差は多項式算術・厳密`Id`・`flat`・添字/相互再帰和型のKubusモデル本体への直接統合 |
+| 6 | CIで必須の検査にする | **このrepo側完了（Lyren側ゲート化は[#7581](https://github.com/ubugeeei-prod/lyren/issues/7581)合意待ち）。** `std/proof`＋`examples/dependent`＋`tests/`全943件のCI検査、3種の回帰ロックファイル（`accepted.txt`・`f1_verified.txt`・`f2_verified.txt`）、台帳[docs/ledger.md](ledger.md)＋自動検査[tools/check-ledger.sh](../tools/check-ledger.sh)、`check.yml`（22件フィクスチャ）・`audit.yml`（`F2/**`監視）・`probes.yml`、およびLyren側CI統合ガイド[docs/lyren-ci-integration.md](lyren-ci-integration.md)を完成 |
+| 7 | canonicity、正規化、usage | **F2の`Bool`/`Nat`/`U32` canonicityを証明済み。** `audit/Audit/F2Sound.lean`で`canonicity_bool`・`canonicity_nat`・`checker_canonicity_u32`（標準3公理のみ、`sorry`なし）を証明済み。正規化・usage消去は未着手 |
 
 証明済みの定理は[README](../README.md#what-is-proved)に一覧があります。
 

@@ -39,32 +39,38 @@ Every theorem below is checked automatically by `#guard_msgs in #print axioms` i
 | --- | --- | --- | --- |
 | `F2.checkUnit_sound` | `LyrenSoundness/F2/Core.lean` | **T2 (F2):** Every unit accepted by `F2.checkUnit` has a derivation `WfSig (f2Prelude ++ decls)` | `[propext, Quot.sound]` |
 | `F2.le10_eq_empty` / `F2.le10_to_all` | `LyrenSoundness/F2/Core.lean` | In any signature extending `f2Prelude`, `le 1 0 ≡ Empty` and `1 ≤ 0` yields `(A : U₀) → A` | `[propext, Quot.sound]` |
-| `Audit.F2.consistent_le` | `audit/Audit/F2Sound.lean` | **T1 (F2):** No closed term of a well-formed F2 signature extending `f2Prelude` proves `1 ≤ 0` | `[propext, Classical.choice, Quot.sound]` |
-| `Audit.F2.checker_consistent` | `audit/Audit/F2Sound.lean` | **Goal (F2):** Every unit accepted by `F2.checkUnit` has no closed proof of `1 ≤ 0` | `[propext, Classical.choice, Quot.sound]` |
+| `F2.le_gt_to_all` / `proves_order_inhabited` / `refuted_order_to_all` | `LyrenSoundness/F2/NumbersBridge.lean` | Connects `LyrenSoundness/Numbers/` to F2: every `a > b` and `refuted` order yields `(A : U₀) → A`; every `Proves` order is inhabited | `[propext, Quot.sound]` |
+| `F2.true_eq_false_to_empty` / `true_eq_false_to_all` | `LyrenSoundness/F2/NumbersBridge.lean` | Any closed path `true = false` transports `unitVal` to `Empty` and yields `(A : U₀) → A` | `[propext, Quot.sound]` |
+| `Audit.F2.consistent_le` / `consistent_le_gt` | `audit/Audit/F2Sound.lean` | **T1 (F2):** No closed term of a well-formed F2 signature extending `f2Prelude` proves `1 ≤ 0` or any `a ≤ b` with `b < a` | `[propext, Classical.choice, Quot.sound]` |
+| `Audit.F2.checker_consistent` / `checker_consistent_refuted_order` | `audit/Audit/F2Sound.lean` | **Goal (F2):** Every unit accepted by `F2.checkUnit` has no closed proof of `1 ≤ 0` or any `refuted` numeric inequality | `[propext, Classical.choice, Quot.sound]` |
+| `Audit.F2.checker_consistent_true_eq_false` | `audit/Audit/F2Sound.lean` | Accepted F2 units have no closed proof of `true = false` | `[propext, Classical.choice, Quot.sound]` |
 | `Audit.F2.checker_consistent_all` / `checker_consistent_empty` | `audit/Audit/F2Sound.lean` | Accepted F2 units have no closed term of `(A : U₀) → A` or `Empty` | `[propext, Classical.choice, Quot.sound]` |
 | `Audit.F2.canonicity_bool` / `checker_canonicity_bool` | `audit/Audit/F2Sound.lean` | **Stage 7 (`Bool` canonicity):** Every closed `t : Bool` in an accepted F2 unit is judgmentally equal to `bfalse` or `btrue` | `[propext, Classical.choice, Quot.sound]` |
-| `Audit.F2.canonicity_nat` / `checker_canonicity_nat` | `audit/Audit/F2Sound.lean` | **Stage 7 (`Nat` canonicity):** Every closed `t : Nat` in an accepted F2 unit is judgmentally equal to `natLit n` for some `n : Nat` | `[propext, Classical.choice, Quot.sound]` |
+| `Audit.F2.canonicity_nat` / `checker_canonicity_nat` / `checker_canonicity_u32` | `audit/Audit/F2Sound.lean` | **Stage 7 (`Nat`/`U32` canonicity):** Every closed `t : Nat` / `t : U32` in an accepted F2 unit is judgmentally equal to `natLit n` / `u32Lit n` | `[propext, Classical.choice, Quot.sound]` |
 
 ## 3. Empirical Cross-Checks (at Lyren `60b33e1075`)
 
 | Suite | Command | Result |
 | --- | --- | --- |
+| Ledger & axiom-guard check | `tools/check-ledger.sh` | `ok` (zero `sorry`/`admit`/`native_decide`/`axiom`, pinned revisions & all axiom guards verified) |
 | Rule & regression probes (incl. `#6912` Glue + Kubus HIT probes) | `tools/probe.sh` | `23 programs, 0 wrong` |
 | Standalone fixtures (no Lyren required) | `tools/recheck.sh --fixtures` | `22 files, 0 wrong (0 wrong in --f1, 0 wrong in --f2)` |
-| Full Lyren test sweep (`tests/soundness/kernel` + `tests/dependent`, incl. 48 multi-module units via `recheck/assemble.py`) | `tools/recheck.sh --keep` | `859 units: 545 rejected before kernel, 212 same verdict (0 --claims fallbacks across 1,823 decls), 97 outside default recheck, 0 not exported, 5 kernel E39 limit, 0 wrong` |
-| Verified F1 bridge (`recheck --f1`) on accepted units | `tools/recheck.sh --keep` | `143 verified, 69 outside F1, 0 fuel limit, 0 wrong` |
-| Verified F2 bridge (`recheck --f2`) on Glue/HIT units | `tools/recheck.sh --keep` | `51 verified, 45 outside F2 bridge, 1 limit (glued_face.lyr), 0 wrong` |
+| Full Lyren corpus (`tests/soundness/kernel`, `tests/dependent`, `lyren/compiler/examples/dependent`, `lyren/std/proof`) | `tools/recheck.sh --keep` | `943 units: 572 rejected before kernel, 232 same verdict (0 --claims fallbacks), 134 outside default recheck, 0 not exported, 5 kernel E39 limit, 0 wrong` |
+| Verified F1 bridge (`recheck --f1`, locked in `recheck/f1_verified.txt`) | `tools/recheck.sh --keep` | `151 verified, 81 outside F1, 0 fuel limit, 0 wrong` |
+| Verified F2 bridge (`recheck --f2`, locked in `recheck/f2_verified.txt`) | `tools/recheck.sh --keep` | `61 verified, 71 outside F2 bridge, 2 at limit, 0 wrong` |
 | Rule-targeted attacks (49 rule classes) | `tools/recheck.sh --targeted` | `3,201 attacks` (uncovered `derive_projection` index ≥ 2 bug reported as [#7585](https://github.com/ubugeeei-prod/lyren/issues/7585)) |
 
-**Total real Lyren test units verified end-to-end by Lean proof-producing checkers:** `143` (F1) + `51` (F2) = **`194` units**, **`0` false rejections**.
+**Total real Lyren units verified end-to-end by Lean proof-producing checkers:** `151` (F1) + `61` (F2) = **`212` units**, **`0` false rejections**, locked against regressions in CI via [accepted.txt](../recheck/accepted.txt), [f1_verified.txt](../recheck/f1_verified.txt), and [f2_verified.txt](../recheck/f2_verified.txt).
 
 ## 4. CI Enforcement
 
 | Workflow | Trigger | What it verifies |
 | --- | --- | --- |
-| [.github/workflows/check.yml](../.github/workflows/check.yml) | Every push to `main` and every PR | `lake build` (F1 T1/T2, F2 core & examples, `Axioms.lean` `#guard_msgs`) + `tools/recheck.sh --fixtures` (22 fixtures across default, `--f1`, and `--f2`) |
+| [.github/workflows/check.yml](../.github/workflows/check.yml) | Every push to `main` and every PR | `lake build` (F1 T1/T2, F2 core & `NumbersBridge`, `Axioms.lean` `#guard_msgs`) + `tools/check-ledger.sh` + `tools/recheck.sh --fixtures` (22 fixtures across default, `--f1`, and `--f2`) |
 | [.github/workflows/audit.yml](../.github/workflows/audit.yml) | Push touching `audit/**`, `LyrenSoundness/Base.lean`, `LyrenSoundness/F2/**`, or workflow | `lake build -d audit` (Kubus cubical sets model + `Audit.F2` consistency & canonicity + `#guard_msgs` axiom checks) |
-| [.github/workflows/probes.yml](../.github/workflows/probes.yml) | Push, PR, and daily cron | `tools/probe.sh` + `tools/recheck.sh --mutants 10` against newest Lyren `main` |
+| [.github/workflows/probes.yml](../.github/workflows/probes.yml) | Push, PR, and daily cron | `tools/probe.sh` + `tools/recheck.sh --mutants 10` across all 943 Lyren units (`tests/`, `examples/dependent/`, `std/proof/`) against newest Lyren `main` |
+
+See [rules-correspondence.md](rules-correspondence.md) for the complete 1-to-1 branch map of Lyren's kernel (`derive_step`, `convertible`, `moved_at`, `composed_at`), and [lyren-ci-integration.md](lyren-ci-integration.md) for the Lyren-side required CI workflow template.
 
 ## 5. Trusted Computing Base (TCB) and Remaining Gaps
 

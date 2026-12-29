@@ -20,5 +20,7 @@ jobs:
           use-mathlib-cache: false
           test: false
           lint: false
-      # The second checker and the records in recheck/tests. This needs no Lyren.
+      # Ledger & axiom-guard integrity check (zero sorry/axiom/native_decide, pinned revisions).
+      - run: tools/check-ledger.sh
+      # The second checker and the records in recheck/tests (default, --f1, --f2). This needs no Lyren.
       - run: tools/recheck.sh --fixtures

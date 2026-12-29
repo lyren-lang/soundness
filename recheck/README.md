@@ -39,10 +39,11 @@ tools/recheck.sh --targeted     # run rule-targeted attacks (recheck/targeted.py
 tools/recheck.sh --fixtures  # only the records of recheck/tests, without Lyren
 ```
 
-The script builds the export and this checker, runs both on each unit of
-`tests/soundness/kernel` and `tests/dependent` of Lyren, and fails if the verdicts
-differ. [accepted.txt](accepted.txt) lists the units that both accept. A unit of that
-list that is no longer accepted is a failure too.
+The script builds the export and this checker, runs both on every unit of
+`tests/soundness/kernel`, `tests/dependent`, `lyren/compiler/examples/dependent`, and
+`lyren/std/proof` of Lyren, and fails if the verdicts differ. [accepted.txt](accepted.txt),
+[f1_verified.txt](f1_verified.txt), and [f2_verified.txt](f2_verified.txt) lock the units
+accepted by both checkers and verified by `--f1` / `--f2`; any regression fails CI.
 
 ## The export
 
