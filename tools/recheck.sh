@@ -113,12 +113,12 @@ git -C "$tree" apply "$root/recheck/export.patch" || {
     echo "recheck: recheck/export.patch does not apply to ${head:0:10}" >&2
     exit 2
 }
-(cd "$tree" && "$lyr" build //compiler:export --release) > "$tree/.git-export.log" 2>&1 || {
+(cd "$tree" && "$lyr" build //compiler:records_export --release) > "$tree/.git-export.log" 2>&1 || {
     tail -n 20 "$tree/.git-export.log" >&2
     echo "recheck: the export does not build" >&2
     exit 2
 }
-export=$tree/.work/release/compiler/export
+export=$tree/.work/release/compiler/records_export
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

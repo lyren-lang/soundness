@@ -7,7 +7,7 @@ index 8a5e215ba..4667e4721 100644
        deps   := [dependent_core],
      ),
 +    binary (
-+      name   := "export",
++      name   := "records_export",
 +      source := "dependent/export_main.lyr",
 +      deps   := [dependent_core],
 +    ),
