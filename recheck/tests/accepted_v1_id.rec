@@ -1,0 +1,16 @@
+lyren export 1
+lconst 0
+univ 1
+key 3
+var 3
+key 0
+pi 5 4 4
+pi 3 2 6
+var 5
+lam 5 4 8
+lam 3 2 9
+def 7 10 id
+u32
+num_u32 42
+def 12 13 x
+end 14 2

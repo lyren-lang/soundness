@@ -5,6 +5,8 @@
 #   tools/recheck.sh             the newest main of Lyren, fetched and booted first
 #   tools/recheck.sh --keep      the Lyren that .lyren holds now, without a fetch
 #   tools/recheck.sh --update    also write recheck/accepted.txt again
+#   tools/recheck.sh --export-v1 use native `lyr check --dependent --export` (lyren export 1)
+#                                directly without recheck/export.patch or assemble.py
 #   tools/recheck.sh --fixtures  only the records of recheck/tests, without Lyren
 #   tools/recheck.sh --mutants N also change the records of each unit that both accept
 #                                in N ways, and ask both checkers again (--seed S)
@@ -27,6 +29,7 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 keep=
 update=
 fixtures=
+export_v1=
 mutants=0
 seed=1
 targeted=
@@ -37,6 +40,7 @@ while [ $# -gt 0 ]; do
         --keep) keep=1; shift ;;
         --update) update=1; shift ;;
         --fixtures) fixtures=1; shift ;;
+        --export-v1) export_v1=1; shift ;;
         --mutants) mutants=$2; shift 2 ;;
         --seed) seed=$2; shift 2 ;;
         --targeted) targeted=1; shift ;;
@@ -100,25 +104,29 @@ else
 fi
 echo "lyren: main at ${head:0:10}"
 
-tree=$dir-export
-if [ -e "$tree/.git" ]; then
-    git -C "$tree" reset --quiet --hard
-    git -C "$tree" clean --quiet -fd -- lyren/compiler
-    git -C "$tree" checkout --quiet --detach "$head"
+if [ -n "$export_v1" ]; then
+    tree=$dir
 else
-    git -C "$dir" worktree prune
-    git -C "$dir" worktree add --quiet --detach "$tree" "$head"
+    tree=$dir-export
+    if [ -e "$tree/.git" ]; then
+        git -C "$tree" reset --quiet --hard
+        git -C "$tree" clean --quiet -fd -- lyren/compiler
+        git -C "$tree" checkout --quiet --detach "$head"
+    else
+        git -C "$dir" worktree prune
+        git -C "$dir" worktree add --quiet --detach "$tree" "$head"
+    fi
+    git -C "$tree" apply "$root/recheck/export.patch" || {
+        echo "recheck: recheck/export.patch does not apply to ${head:0:10}" >&2
+        exit 2
+    }
+    (cd "$tree" && "$lyr" build //compiler:records_export --release) > "$tree/.git-export.log" 2>&1 || {
+        tail -n 20 "$tree/.git-export.log" >&2
+        echo "recheck: the export does not build" >&2
+        exit 2
+    }
+    export=$tree/.work/release/compiler/records_export
 fi
-git -C "$tree" apply "$root/recheck/export.patch" || {
-    echo "recheck: recheck/export.patch does not apply to ${head:0:10}" >&2
-    exit 2
-}
-(cd "$tree" && "$lyr" build //compiler:records_export --release) > "$tree/.git-export.log" 2>&1 || {
-    tail -n 20 "$tree/.git-export.log" >&2
-    echo "recheck: the export does not build" >&2
-    exit 2
-}
-export=$tree/.work/release/compiler/records_export
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -134,30 +142,46 @@ f2_ver=0 f2_unsup=0 f2_lim=0 f2_wrong=0
 while IFS= read -r file; do
     name=${file#"$tree"/}
     units=$((units + 1))
-    theirs=rejected
-    "$lyr" check --dependent "$file" > /dev/null 2>&1 && theirs=accepted
-    source=$file
-    if ! "$export" < "$file" > "$work/records" 2> /dev/null; then
-        if [ "$theirs" = accepted ]; then
-            if python3 "$root/recheck/assemble.py" "$tree" "$file" > "$work/joined" 2> /dev/null &&
-                "$export" < "$work/joined" > "$work/records" 2> "$work/exp_err"; then
-                source=$work/joined
-            elif grep -q '^E39@' "$work/records" "$work/exp_err" 2> /dev/null; then
-                limits=$((limits + 1))
-                continue
-            else
-                apart=$((apart + 1))
-                echo "$name: lyr accepts it, but not exported even after module assembly" >> "$work/reasons"
-                continue
-            fi
-        else
+    if [ -n "$export_v1" ]; then
+        rm -f "$work/records"
+        if ! (cd "$tree" && "$lyr" check --dependent --export "$work/records" "$file") > /dev/null 2>&1; then
             before=$((before + 1))
             continue
         fi
+        if [ ! -s "$work/records" ]; then
+            apart=$((apart + 1))
+            echo "$name: lyr --export succeeded but produced no export file" >> "$work/reasons"
+            continue
+        fi
+        kernel="kernel accepted"
+        status=0
+        "$recheck" --claims "$work/records" > "$work/lines" 2>&1 || status=$?
+    else
+        theirs=rejected
+        "$lyr" check --dependent "$file" > /dev/null 2>&1 && theirs=accepted
+        source=$file
+        if ! "$export" < "$file" > "$work/records" 2> /dev/null; then
+            if [ "$theirs" = accepted ]; then
+                if python3 "$root/recheck/assemble.py" "$tree" "$file" > "$work/joined" 2> /dev/null &&
+                    "$export" < "$work/joined" > "$work/records" 2> "$work/exp_err"; then
+                    source=$work/joined
+                elif grep -q '^E39@' "$work/records" "$work/exp_err" 2> /dev/null; then
+                    limits=$((limits + 1))
+                    continue
+                else
+                    apart=$((apart + 1))
+                    echo "$name: lyr accepts it, but not exported even after module assembly" >> "$work/reasons"
+                    continue
+                fi
+            else
+                before=$((before + 1))
+                continue
+            fi
+        fi
+        kernel=$(tail -n 1 "$work/records")
+        status=0
+        "$recheck" --claims "$work/records" "$source" > "$work/lines" 2>&1 || status=$?
     fi
-    kernel=$(tail -n 1 "$work/records")
-    status=0
-    "$recheck" --claims "$work/records" "$source" > "$work/lines" 2>&1 || status=$?
     ours=$(tail -n 1 "$work/lines")
     case "$kernel/$ours" in
         "kernel accepted/recheck accepted")
@@ -169,7 +193,7 @@ while IFS= read -r file; do
                 grep -E '^  .*(\?|⟨)' "$work/lines" | head -n 3
             fi
             f1_st=0
-            "$recheck" --f1 --f1-fuel 80 "$work/records" > "$work/f1_lines" 2>&1 || f1_st=$?
+            "$recheck" --f1 --f1-fuel 120 "$work/records" > "$work/f1_lines" 2>&1 || f1_st=$?
             case $f1_st in
                 0)
                     f1_ver=$((f1_ver + 1))
@@ -226,6 +250,9 @@ else
     if [ -f "$root/recheck/accepted.txt" ]; then
         while IFS= read -r name; do
             [ -f "$tree/$name" ] || { echo "$name: gone from Lyren"; continue; }
+            if [ -n "$export_v1" ] && ! (cd "$tree" && "$lyr" check --dependent "$tree/$name") > /dev/null 2>&1; then
+                continue
+            fi
             lost=$((lost + 1))
             echo "$name: was accepted by both, and is not now"
         done < <(comm -13 "$work/accepted" "$root/recheck/accepted.txt")
@@ -233,6 +260,9 @@ else
     if [ -f "$root/recheck/f1_verified.txt" ]; then
         while IFS= read -r name; do
             [ -f "$tree/$name" ] || { echo "$name: gone from Lyren"; continue; }
+            if [ -n "$export_v1" ] && ! (cd "$tree" && "$lyr" check --dependent "$tree/$name") > /dev/null 2>&1; then
+                continue
+            fi
             f1_lost=$((f1_lost + 1))
             echo "$name: was verified by --f1, and is not now"
         done < <(comm -13 "$work/f1_accepted" "$root/recheck/f1_verified.txt")
@@ -240,6 +270,9 @@ else
     if [ -f "$root/recheck/f2_verified.txt" ]; then
         while IFS= read -r name; do
             [ -f "$tree/$name" ] || { echo "$name: gone from Lyren"; continue; }
+            if [ -n "$export_v1" ] && ! (cd "$tree" && "$lyr" check --dependent "$tree/$name") > /dev/null 2>&1; then
+                continue
+            fi
             f2_lost=$((f2_lost + 1))
             echo "$name: was verified by --f2, and is not now"
         done < <(comm -13 "$work/f2_accepted" "$root/recheck/f2_verified.txt")

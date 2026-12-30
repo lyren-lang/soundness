@@ -19,33 +19,62 @@ is agreed and merged.
    - `tools/probe.sh`: verifies all 23 probes (arithmetic, orders, Kan/Glue, HITs, `#6912` regression) on live `origin/main` of Lyren.
    - `tools/recheck.sh --mutants 10`: exports and checks every unit in Lyren's `tests/soundness/kernel/`, `tests/dependent/`, `lyren/compiler/examples/dependent/`, and `lyren/std/proof/` (assembling multi-module units via `recheck/assemble.py`), checks `--claims` (0 unreadable fallbacks), runs `--f1` and `--f2`, enforces regression lockfiles (`recheck/accepted.txt`, `recheck/f1_verified.txt`, `recheck/f2_verified.txt`), and runs mutated record attacks.
 
-## 2. Making Verified Checking a Required Gate in `ubugeeei-prod/lyren`
+## 2. Making Verified Checking a CI Gate in `ubugeeei-prod/lyren`
 
-When Lyren exposes `lyr check --dependent --export-v1` (per [#7581](https://github.com/ubugeeei-prod/lyren/issues/7581)),
-adding the following job to `ubugeeei-prod/lyren`'s CI makes kernel-rule changes automatically
-require matching rule/proof updates in `lyren-soundness`:
+Since Lyren `471f6e494e` (`Refs #7581`), `lyr check --dependent --export <PATH|->` emits
+the minimal `lyren export 1` format natively (read directly by `recheck/Recheck/ExportV1.lean`
+with zero `export.patch` and zero `assemble.py`). Adding the following workflow to
+`ubugeeei-prod/lyren` (initially non-blocking via `continue-on-error: true` during rollout,
+then promoted to a required gate once stable) verifies every dependent unit in `tests/`,
+`examples/dependent/`, and `std/proof/` on every kernel change:
 
 ```yaml
+name: soundness-recheck
+
+on:
+  pull_request:
+    paths:
+      - 'lyren/compiler/dependent/**'
+      - 'tests/dependent/**'
+      - 'tests/soundness/kernel/**'
+      - 'lyren/std/proof/**'
+      - 'lyren/compiler/examples/dependent/**'
+      - '.github/workflows/soundness-recheck.yml'
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+jobs:
   soundness-recheck:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           repository: wogikaze/lyren-soundness
           path: soundness
+      - name: Boot Lyren
+        run: ./x boot
       - name: Install elan
         run: |
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh |
             sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Verify Lyren tests, examples, and std/proof
+      - name: Cache Lean build
+        uses: actions/cache@v4
+        with:
+          path: |
+            soundness/.lake
+            soundness/recheck/.lake
+          key: lean-recheck-${{ hashFiles('soundness/lean-toolchain', 'soundness/lakefile.toml', 'soundness/recheck/lakefile.toml', 'soundness/recheck/lake-manifest.json') }}
+      - name: Verify Lyren dependent corpus via native lyren export 1
         run: |
-          LYREN_DIR="$PWD" soundness/tools/recheck.sh --keep
+          LYREN_DIR="$PWD" soundness/tools/recheck.sh --keep --export-v1
 ```
 
-If a PR on `ubugeeei-prod/lyren` changes a kernel rule in a way that breaks an existing probe,
-produces a verdict disagreement, or drops a unit from `recheck/accepted.txt`,
-`recheck/f1_verified.txt`, or `recheck/f2_verified.txt`, the check fails immediately until the
-Lean rule set and proofs are updated alongside the kernel change.
+If a PR on `ubugeeei-prod/lyren` changes a kernel rule in a way that produces a verdict
+disagreement or drops a unit from `recheck/accepted.txt`, `recheck/f1_verified.txt`, or
+`recheck/f2_verified.txt`, the check flags it immediately until the Lean rule set and
+proofs are updated alongside the kernel change.

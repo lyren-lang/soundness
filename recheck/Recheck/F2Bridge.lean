@@ -363,6 +363,20 @@ partial def peelParams (d : Dump) (lvlEnv : List (Nat × Nat)) (kinds : List Var
     let (rest, k', s', body) ← peelParams d lvlEnv (.tm :: kinds) inner n r.z
     pure (dom :: rest, k', s', body)
 
+private partial def hasDataIdx (dIdx : Nat) : Tm → Bool
+  | .data idx _ => idx == dIdx
+  | .con idx _ _ _ _ => idx == dIdx
+  | .elim idx _ _ _ _ => idx == dIdx
+  | .pi a b | .lam a b | .app a b | .sigma a b | .pair a b =>
+    hasDataIdx dIdx a || hasDataIdx dIdx b
+  | .fst a | .snd a | .plam a | .papp a _ => hasDataIdx dIdx a
+  | .path a b c | .hcomp a _ b c | .glue a _ b c | .glueEl _ a b c =>
+    hasDataIdx dIdx a || hasDataIdx dIdx b || hasDataIdx dIdx c
+  | .transp a _ b | .unglue _ a b => hasDataIdx dIdx a || hasDataIdx dIdx b
+  | .split _ a _ b => hasDataIdx dIdx a || hasDataIdx dIdx b
+  | .tcons a b => hasDataIdx dIdx a || hasDataIdx dIdx b
+  | _ => false
+
 partial def parseCtorBody (d : Dump) (lvlEnv : List (Nat × Nat)) (sumAddr dIdx nLvl np : Nat)
     (kinds : List VarKind) (scope : List Nat) (addr : Nat) :
     F2M (List Arg × Nat × List (I × Tm)) := nestF2 do
@@ -374,7 +388,10 @@ partial def parseCtorBody (d : Dump) (lvlEnv : List (Nat × Nat)) (sumAddr dIdx 
     let arg ← if h == sumAddr && pAddrs.length == nLvl + np then
         pure Arg.recur
       else
-        pure (Arg.point (← transTerm d lvlEnv kinds scope r.y))
+        let dom ← transTerm d lvlEnv kinds scope r.y
+        if hasDataIdx dIdx dom then
+          noRuleF2 "higher-order recursive constructor argument is outside F2 bridge"
+        pure (Arg.point dom)
     let inner ← bindKey d scope r.x
     let (restArgs, dims, bnd) ← parseCtorBody d lvlEnv sumAddr dIdx nLvl np (.tm :: kinds) inner r.z
     pure (arg :: restArgs, dims, bnd)

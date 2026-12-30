@@ -1,0 +1,403 @@
+lyren export 1
+lconst 0
+univ 1
+sum 0 2 circle
+ctor 3 3 base
+path 3 4 4
+ctor 3 5 loop
+sumgroup 1 3 2 4 6
+key 0
+pi 8 3 3
+key 0
+var 10
+key 2
+lam 12 3 3
+key 0
+atom 14 0 0
+face 15 0
+papp 6 4 4 16
+pline 14 0 17
+elim_sum 11 1 3 13 2 4 18
+lam 10 3 19
+def 9 20 reverse
+lconst 0
+univ 22
+key 1
+var 24
+key 0
+var 26
+path 25 27 27
+pi 26 25 28
+pi 24 23 29
+key 1
+var 31
+key 0
+key 0
+var 33
+pline 34 0 35
+lam 33 32 36
+lam 31 23 37
+def 30 38 still
+key 0
+var 40
+elim_sum 41 1 3 13 2 4 18
+elim_sum 42 1 3 13 2 4 18
+path 3 43 41
+pi 40 3 44
+key 0
+var 46
+key 0
+var 48
+elim_sum 49 1 3 13 2 4 18
+elim_sum 50 1 3 13 2 4 18
+path 3 51 49
+lam 48 3 52
+key 0
+pline 54 0 4
+key 0
+key 0
+atom 56 1 0
+face 58 0
+papp 6 4 4 59
+pline 57 0 60
+pline 56 0 61
+elim_sum 47 1 3 53 2 55 62
+lam 46 3 63
+def 45 64 back_again
+lconst 0
+univ 66
+key 1
+var 68
+key 1
+key 1
+var 70
+var 71
+path 69 72 73
+key 0
+path 69 72 73
+pi 75 74 76
+pi 71 69 77
+pi 70 69 78
+pi 68 67 79
+key 1
+var 81
+key 1
+key 1
+var 83
+var 84
+path 82 85 86
+key 0
+key 0
+var 88
+atom 89 1 0
+face 91 0
+papp 90 85 86 92
+pline 89 0 93
+lam 88 87 94
+lam 84 82 95
+lam 83 82 96
+lam 81 67 97
+def 80 98 along
+lconst 0
+univ 100
+key 1
+var 102
+key 1
+key 1
+var 104
+var 105
+path 103 106 107
+key 0
+key 1
+var 110
+path 103 107 111
+key 0
+path 103 106 111
+pi 113 112 114
+pi 110 103 115
+pi 109 108 116
+pi 105 103 117
+pi 104 103 118
+pi 102 101 119
+key 1
+var 121
+key 1
+key 1
+var 123
+var 124
+path 122 125 126
+key 0
+key 1
+var 129
+path 122 126 130
+key 0
+key 0
+key 0
+atom 133 0 0
+face 135 0
+key 0
+pline 137 0 122
+atom 134 1 0
+face 139 0
+transp 138 140 125
+atom 133 1 0
+face 142 0
+var 132
+papp 144 126 130 140
+transp 138 140 145
+side 143 146 0
+side 136 141 147
+tube 134 148
+pline 134 0 122
+var 128
+papp 151 125 126 143
+transp 150 0 152
+comp 122 149 153
+pline 133 0 154
+lam 132 131 155
+lam 129 122 156
+lam 128 127 157
+lam 124 122 158
+lam 123 122 159
+lam 121 101 160
+def 120 161 join
+lconst 0
+univ 163
+key 1
+key 1
+var 165
+key 0
+var 166
+pi 168 167 169
+key 0
+key 1
+key 1
+var 172
+var 173
+path 167 174 175
+key 0
+var 171
+app 178 174
+app 178 175
+path 169 179 180
+pi 177 176 181
+pi 173 167 182
+pi 172 167 183
+pi 171 170 184
+pi 166 164 185
+pi 165 164 186
+key 1
+key 1
+var 188
+key 0
+var 189
+pi 191 190 192
+key 0
+key 1
+key 1
+var 195
+var 196
+path 190 197 198
+key 0
+key 0
+var 194
+var 200
+atom 201 1 0
+face 204 0
+papp 203 197 198 205
+app 202 206
+pline 201 0 207
+lam 200 199 208
+lam 196 190 209
+lam 195 190 210
+lam 194 193 211
+lam 189 164 212
+lam 188 164 213
+def 187 214 map
+path 3 4 4
+key 0
+atom 217 0 0
+face 218 0
+papp 6 4 4 219
+pline 217 0 220
+def 216 221 other_way
+path 3 4 4
+key 0
+key 0
+atom 224 0 0
+face 226 0
+atom 224 1 0
+face 228 0
+atom 225 0 0
+face 230 0
+papp 6 4 4 231
+side 229 232 0
+side 227 4 233
+tube 225 234
+papp 6 4 4 227
+comp 3 235 236
+pline 224 0 237
+key 0
+key 0
+atom 239 0 0
+face 241 0
+atom 239 1 0
+face 243 0
+atom 240 0 0
+face 245 0
+papp 6 4 4 246
+side 244 247 0
+side 242 4 248
+tube 240 249
+papp 6 4 4 242
+comp 3 250 251
+pline 239 0 252
+path 223 238 253
+refl 238
+def 254 255 twice_back
+lconst 0
+univ 257
+key 0
+lconst 0
+univ 260
+pi 259 258 261
+sum 1 262 truncated
+key 3
+var 264
+key 0
+app 263 265
+pi 266 265 267
+pi 264 258 268
+ctor 263 269 point
+key 3
+var 271
+app 263 272
+key 1
+key 1
+var 274
+var 275
+path 273 276 277
+pi 275 273 278
+pi 274 273 279
+pi 271 258 280
+ctor 263 281 squash
+sumgroup 1 263 2 270 282
+lconst 0
+univ 284
+key 1
+key 1
+var 286
+key 0
+var 287
+pi 289 288 290
+key 0
+key 0
+key 0
+var 293
+var 294
+path 290 295 296
+pi 294 290 297
+pi 293 290 298
+key 0
+app 263 288
+key 0
+pi 302 301 290
+pi 300 299 303
+pi 292 291 304
+pi 287 285 305
+pi 286 285 306
+key 1
+key 1
+var 308
+key 0
+var 309
+pi 311 310 312
+key 0
+key 0
+key 0
+var 315
+var 316
+path 312 317 318
+pi 316 312 319
+pi 315 312 320
+key 0
+app 263 310
+key 0
+var 324
+key 2
+lam 326 323 312
+var 314
+key 1
+key 0
+key 1
+key 0
+var 322
+var 330
+app 333 334
+var 332
+app 335 336
+lam 332 312 337
+lam 331 323 338
+lam 330 312 339
+lam 329 323 340
+elim_sum 325 1 263 327 2 328 341
+lam 324 323 342
+lam 322 321 343
+lam 314 313 344
+lam 309 285 345
+lam 308 285 346
+def 307 347 into
+lconst 0
+univ 349
+key 1
+key 1
+var 351
+key 0
+var 352
+pi 354 353 355
+key 0
+key 0
+key 0
+var 358
+var 359
+path 355 360 361
+pi 359 355 362
+pi 358 355 363
+key 0
+key 0
+var 357
+var 366
+app 367 368
+path 355 369 369
+pi 366 353 370
+pi 365 364 371
+pi 357 356 372
+pi 352 350 373
+pi 351 350 374
+key 1
+key 1
+var 376
+key 0
+var 377
+pi 379 378 380
+key 2
+key 0
+key 0
+var 383
+var 384
+path 380 385 386
+pi 384 380 387
+pi 383 380 388
+key 2
+key 2
+var 382
+var 391
+app 392 393
+refl 394
+lam 391 378 395
+lam 390 389 396
+lam 382 381 397
+lam 377 350 398
+lam 376 350 399
+def 375 400 at_a_point
+end 401 12

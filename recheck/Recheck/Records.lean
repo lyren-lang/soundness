@@ -34,6 +34,9 @@ structure Dump where
   index : Std.HashMap Nat Rec
   stop : Nat
   kernel : Verdict
+  /-- Optional spelling table populated by `lyren export 1` (maps synthetic name/ctor
+  record addresses directly to their emitted names). -/
+  names : Std.HashMap Nat String := {}
 
 /-- Where `check_with_policy` in `declarations.lyr` puts the first record. -/
 def firstRecord (textLength : Nat) : Nat :=

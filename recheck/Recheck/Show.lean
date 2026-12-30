@@ -15,13 +15,17 @@ structure Shown where
   dump : Dump
   text : Option ByteArray
 
-/-- The spelling of a name: its record has the place in the text and the length. -/
+/-- The spelling of a name: checks the export-v1 spelling table first, then falls back
+to the record's slice in the source text. -/
 def Shown.spelling (s : Shown) (name : Nat) : Option String :=
-  match s.dump.index[name]?, s.text with
-  | some r, some bytes =>
-    if r.x = 0 || r.pos + r.x > bytes.size then none
-    else String.fromUTF8? (bytes.extract r.pos (r.pos + r.x))
-  | _, _ => none
+  match s.dump.names[name]? with
+  | some sp => if sp == "_" then none else some sp
+  | none =>
+    match s.dump.index[name]?, s.text with
+    | some r, some bytes =>
+      if r.x = 0 || r.pos + r.x > bytes.size then none
+      else String.fromUTF8? (bytes.extract r.pos (r.pos + r.x))
+    | _, _ => none
 
 /-- The name of a key: the name that it was written with, and its address apart from
 other keys of that name. -/
@@ -112,20 +116,24 @@ partial def Shown.term (s : Shown) (addr : Nat) (fuel : Nat) : String :=
         | none => s!"?{addr}"
     | 39 => s!"(elim {go r.x} {go r.y} {go r.z})"
     | 49 => s.named r.z addr
-    | 50 => s.named 0 addr |> fun fallback =>
-      match s.text with
-      | some bytes =>
-        -- A constructor has its name at its place in the text.
-        let rec word (i : Nat) (n : Nat) : Nat :=
-          if n = 0 || i ≥ bytes.size then i
-          else
-            let c := bytes[i]!
-            if (c ≥ 48 && c ≤ 57) || (c ≥ 65 && c ≤ 90) || (c ≥ 97 && c ≤ 122) || c = 95 || c ≥ 128 then word (i + 1) (n - 1) else i
-        let stop := word r.pos 64
-        match String.fromUTF8? (bytes.extract r.pos stop) with
-        | some n => if n.isEmpty then fallback else n
-        | none => fallback
-      | none => fallback
+    | 50 =>
+      match s.dump.names[addr]? with
+      | some sp => if sp == "_" then s!"@{addr}" else sp
+      | none =>
+        s.named 0 addr |> fun fallback =>
+          match s.text with
+          | some bytes =>
+            -- A constructor has its name at its place in the text.
+            let rec word (i : Nat) (n : Nat) : Nat :=
+              if n = 0 || i ≥ bytes.size then i
+              else
+                let c := bytes[i]!
+                if (c ≥ 48 && c ≤ 57) || (c ≥ 65 && c ≤ 90) || (c ≥ 97 && c ≤ 122) || c = 95 || c ≥ 128 then word (i + 1) (n - 1) else i
+            let stop := word r.pos 64
+            match String.fromUTF8? (bytes.extract r.pos stop) with
+            | some n => if n.isEmpty then fallback else n
+            | none => fallback
+          | none => fallback
     | 67 => s.named r.z addr
     | 29 => s!"({go r.x} | {go r.y})"
     | 51 => s!"(elim [{", ".intercalate (list r.x)}] [{", ".intercalate (list r.y)}] {go r.z})"

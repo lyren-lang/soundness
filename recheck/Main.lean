@@ -2,6 +2,7 @@ import Recheck.Check
 import Recheck.Show
 import Recheck.F1Bridge
 import Recheck.F2Bridge
+import Recheck.ExportV1
 
 /-!
 `recheck [--claims] [--f1] [--f1-fuel N] RECORDS [TEXT]` checks the records that `lyr`'s
@@ -28,7 +29,7 @@ def spelling (d : Dump) (text : Option ByteArray) (name : Nat) : String :=
     | none => "_"
 
 private def parseArgs : List String → Bool × Bool × Bool × Nat × List String
-  | [] => (false, false, false, 40, [])
+  | [] => (false, false, false, 120, [])
   | "--claims" :: rest =>
     let (_, f1, f2, fuel, pos) := parseArgs rest
     (true, f1, f2, fuel, pos)
@@ -53,7 +54,7 @@ def main (args : List String) : IO UInt32 := do
     | _ =>
       IO.eprintln "usage: recheck [--claims] [--f1] [--f2] [--f1-fuel N] RECORDS [TEXT]"
       return 4
-  let d ← match parseDump (← IO.FS.readFile path) with
+  let d ← match parseAnyDump (← IO.FS.readFile path) with
     | .ok d => pure d
     | .error why =>
       IO.eprintln s!"recheck: {why}"
