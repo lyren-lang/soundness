@@ -17,7 +17,7 @@ Lyrenのネイティブ最小エクスポート（`lyren export 1`、`471f6e494e
 | Stage 2 | エクスポートと独立チェッカー | **完了。** 本家`lyren export 1`（`471f6e494e`）をネイティブ読込する[ExportV1.lean](../recheck/Recheck/ExportV1.lean)を実装。全969ユニットで判定不一致0件・`--claims`フォールバック0件。狙い撃ち攻撃（49分類・3,201件）で発見した`derive_projection`バグ（[#7585](https://github.com/ubugeeei-prod/lyren/issues/7585)）は本家修正済み |
 | Stage 3 | F1の無矛盾性と証明付きチェッカー | **完了。** MathlibなしのZF集合モデルでT1（`consistent_le`等）・T2（`checkUnit_sound`）・目標定理（`checker_consistent`）を証明済み |
 | Stage 4 | Kubusの監査 | **完了。** モデルビルドと公理検査がCIで通過。信頼境界のステートメントを読解し、`probes/kan/`15件の判定一致を確認 |
-| Stage 5 | F2の無矛盾性と証明付きチェッカー | **コア完了・モデル拡張完了。** `LyrenSoundness/F2/`+`audit/Audit/F2Sound.lean`で`1 ≤ 0`・任意の`a > b`・`refuted`・`true ≠ false`の無矛盾性を証明し、`recheck --f2`で63件を検証済み。Lyren独自4拡張の`Model.Fib`意味論を`audit/Audit/F2Model/`で証明済み。`KubusCore`構文へのフォーク配線は保留TODO（[Issue #1](https://github.com/wogikaze/lyren-soundness/issues/1)） |
+| Stage 5 | F2の無矛盾性と証明付きチェッカー | **コア完了・モデル拡張完了。** `LyrenSoundness/F2/`+`audit/Audit/F2Sound.lean`で`1 ≤ 0`・任意の`a > b`・`refuted`・`true ≠ false`の無矛盾性を証明し、`recheck --f2`で63件を検証済み。Lyren独自4拡張の`Model.Fib`意味論を`audit/Audit/F2Model/`で証明済み。`KubusCore`構文へのフォーク配線は保留TODO（[Issue #1](https://github.com/lyren-lang/lyren-soundness/issues/1)） |
 | Stage 6 | CIゲート化と台帳整備 | **このrepo側完了・本家PR提出済み。** [ledger.md](ledger.md)・[check-ledger.sh](../tools/check-ledger.sh)・3種の回帰ロックファイル・本家非ブロッキングCI PR（[#7679](https://github.com/ubugeeei-prod/lyren/pull/7679)）を整備 |
 | Stage 7 | canonicity・正規化・usage消去 | **一部完了。** `audit/Audit/F2Sound.lean`でF2の`Bool`/`Nat`/`U32` canonicityを証明済み。正規化とusage消去は未着手 |
 
@@ -111,7 +111,7 @@ Mathlibに依存しないAczel `PSet`/`ZF`集合モデル（[SetModel/](../Lyren
   - [StrictId.lean](../audit/Audit/F2Model/StrictId.lean): Kleene篩表現定理（`sieve_isCof`）、CCHM 9.1厳密`Id`のfibrancy（`fib_idC`）、厳密`J`除去子（`idElimV_mem`・`idElimV_refl`）
   - [IndexedMutual.lean](../audit/Audit/F2Model/IndexedMutual.lean): 厳密`Id`による添字族フォード化（`fib_fordedC`・`fordedCon_mem`・`fordedElim_beta`）と2タグ相互再帰グループ（`fib_mutualLeft`・`fib_mutualRight`）
   - [HigherHIT.lean](../audit/Audit/F2Model/HigherHIT.lean): 商HIT（`fib_quotientC`・`classV_nat`・`relatedPath_mem`・`std/proof/quotient.lyr`のhub-and-spokes `spokePath_mem`・2D `flat`集合切断`flatPath_mem`・厳密除去子`quotientElim_beta`）
-- **残課題（保留TODO）:** 上記4拡張を`KubusCore`構文・`Kernel.checkSig`・`Model.Sound`（約1.6万行、canonicity用の`Model.Whnf`約8万行は不要）へフォーク配線し、`ua`/Glueとこれら4拡張を**同一ユニット内で混在させる証明**まで単一のチェッカーで閉じる作業は[Issue #1](https://github.com/wogikaze/lyren-soundness/issues/1)に保留TODOとして記録した。
+- **残課題（保留TODO）:** 上記4拡張を`KubusCore`構文・`Kernel.checkSig`・`Model.Sound`（約1.6万行、canonicity用の`Model.Whnf`約8万行は不要）へフォーク配線し、`ua`/Glueとこれら4拡張を**同一ユニット内で混在させる証明**まで単一のチェッカーで閉じる作業は[Issue #1](https://github.com/lyren-lang/lyren-soundness/issues/1)に保留TODOとして記録した。
 
 ### Stage 6: CIゲート化と台帳（このrepo側完了・本家PR提出済み）
 
@@ -148,7 +148,7 @@ Mathlibに依存しないAczel `PSet`/`ZF`集合モデル（[SetModel/](../Lyren
 | 多項式正規形算術・順序型 | F1で完全証明、F2モデルを[Discrete.lean](../audit/Audit/F2Model/Discrete.lean)で証明済み |
 | 添字族・相互再帰グループ | F2モデルを[IndexedMutual.lean](../audit/Audit/F2Model/IndexedMutual.lean)で証明済み |
 | 商HIT（hub-and-spokes）・2D `flat` | F2モデルを[HigherHIT.lean](../audit/Audit/F2Model/HigherHIT.lean)で証明済み |
-| 非有界レベル・レベル多相 | `F1Bridge`/`F2Bridge`で`maxLevel ≤ 4`へ単相化。単一ZF階層を超える一般化は[Issue #1](https://github.com/wogikaze/lyren-soundness/issues/1)で保留 |
+| 非有界レベル・レベル多相 | `F1Bridge`/`F2Bridge`で`maxLevel ≤ 4`へ単相化。単一ZF階層を超える一般化は[Issue #1](https://github.com/lyren-lang/lyren-soundness/issues/1)で保留 |
 | 関数を通る再帰・族パラメータ付き帰納型 | `recheck`（未証明）で検査済み。`F2Bridge`では`unsupported` |
 | KubusにあってLyrenにないもの（宇宙の累積性・pathのeta・面上限定の側面比較） | Lyren側がより厳しいため健全性の障害にはならない |
 
@@ -166,12 +166,12 @@ Mathlibに依存しないAczel `PSet`/`ZF`集合モデル（[SetModel/](../Lyren
 
 | 項目 | 結論・状態 |
 | --- | --- |
-| 証明言語・配置 | Lean 4、Lyren本体外の独立リポジトリ（`wogikaze/lyren-soundness`） |
+| 証明言語・配置 | Lean 4、Lyren本体外の独立リポジトリ（`lyren-lang/lyren-soundness`） |
 | Cubicalの土台 | Kubus（`3e301e1`、MIT） |
 | Lyrenの版管理 | 実行確認は常に最新`main`（`.lyren/`を毎回更新）。コード読解時はコミットハッシュを併記 |
 | Glueの`transport`ルール（Stage 0） | **確定。** Lyren `8449cd2fa9`（[#6912](https://github.com/ubugeeei-prod/lyren/issues/6912)）で修正済み |
 | Lyren側エクスポート（Stage 2） | **完了。** `lyren export 1`が`471f6e494e`で本家マージ済み（big-level修正は[#7675](https://github.com/ubugeeei-prod/lyren/pull/7675)） |
-| `KubusCore`フォーク配線（Stage 5残差） | **保留TODO（[Issue #1](https://github.com/wogikaze/lyren-soundness/issues/1)）。** 本家ルール安定・混在証明の増加をトリガーに着手 |
+| `KubusCore`フォーク配線（Stage 5残差） | **保留TODO（[Issue #1](https://github.com/lyren-lang/lyren-soundness/issues/1)）。** 本家ルール安定・混在証明の増加をトリガーに着手 |
 | 本家CIの必須ゲート化（Stage 6） | 非ブロッキングPR（[#7679](https://github.com/ubugeeei-prod/lyren/pull/7679)）提出済み。1〜2週間の安定運用後に必須化を検討 |
 | レベル上限・ライセンス表記 | 単一モデル内は`maxLevel = 4`固定。Kubusをフォーク取り込みする時点でMIT表示を付与 |
 

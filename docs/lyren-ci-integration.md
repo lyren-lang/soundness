@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          repository: wogikaze/lyren-soundness
+          repository: lyren-lang/lyren-soundness
           path: soundness
       - name: Boot Lyren
         run: ./x boot
