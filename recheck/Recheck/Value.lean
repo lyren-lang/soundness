@@ -933,8 +933,14 @@ partial def conv (k : Nat) (x y : Val) : M Bool := nest do
 partial def convHead (k : Nat) : Head → Head → M Bool
   | .var a, .var b => pure (a == b)
   | .const a, .const b => pure (a == b)
-  | .natrec m z s n, .natrec m' z' s' n' =>
-    return (← conv k m m') && (← conv k z z') && (← conv k s s') && (← conv k n n')
+  | .natrec m z s n, .natrec m' z' s' n' => do
+    -- Matching polynomial factors can bring together recursors with different
+    -- motives. Only compare their branches when the motives agree, since eta
+    -- expansion could otherwise apply a number as a function.
+    if !(← conv k m m') then return false
+    if !(← conv k z z') then return false
+    if !(← conv k s s') then return false
+    conv k n n'
   -- `same_transport`: the same face, a line that has the same types and an equal `x`.
   -- Two refutations are one if they give the same type, as in `convertible`.
   | .refuted m _, .refuted m' _ => conv k m m'

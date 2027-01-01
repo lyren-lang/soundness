@@ -69,7 +69,7 @@ All four Lyren-specific extensions beyond base Kubus are constructed and proved 
 | --- | --- | --- |
 | Ledger & axiom-guard check | `tools/check-ledger.sh` | `ok` (zero `sorry`/`admit`/`native_decide`/`axiom`, pinned revisions & all axiom guards verified) |
 | Rule & regression probes (incl. `#6912` Glue + Kubus HIT probes) | `tools/probe.sh` | `23 programs, 0 wrong` |
-| Standalone fixtures (no Lyren required) | `tools/recheck.sh --fixtures` | `26 files, 0 wrong (0 wrong in --f1, 0 wrong in --f2)` (22 `records 0` + 4 native `lyren export 1`) |
+| Standalone fixtures (no Lyren required) | `tools/recheck.sh --fixtures` | `28 files, 0 wrong (0 wrong in --f1, 0 wrong in --f2)` (22 `records 0` + 6 native `lyren export 1`) |
 | Full Lyren corpus via native `lyren export 1` (`--export-v1`, zero patch, zero `assemble.py`, at `ce84fa2b7d` + big-level export fix) | `tools/recheck.sh --keep --export-v1` | `969 units: 593 rejected before kernel, 238 same verdict (0 --claims fallbacks), 138 outside default recheck, 0 not exported, 0 wrong; 158 F1 + 63 F2 = 221 verified (0 wrong)` |
 | Full Lyren corpus (`tests/soundness/kernel`, `tests/dependent`, `lyren/compiler/examples/dependent`, `lyren/std/proof`) | `tools/recheck.sh --keep` | `943 units: 572 rejected before kernel, 232 same verdict (0 --claims fallbacks), 134 outside default recheck, 0 not exported, 5 kernel E39 limit, 0 wrong` |
 | Verified F1 bridge (`recheck --f1`, locked in `recheck/f1_verified.txt`) | `tools/recheck.sh --keep` | `151 verified, 81 outside F1, 0 fuel limit, 0 wrong` |

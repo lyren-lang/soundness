@@ -50,7 +50,7 @@ Key documents:
 lake build                            # F1 proofs, F2 core, and Axioms.lean (no Mathlib)
 lake build -d audit                   # Kubus cubical sets model, Audit.F2, and Audit.F2Model (Mathlib)
 tools/check-ledger.sh                 # Zero sorry/axiom/native_decide & axiom-guard integrity check
-tools/recheck.sh --fixtures           # 26 standalone fixtures (default, --f1, --f2), no Lyren required
+tools/recheck.sh --fixtures           # 28 standalone fixtures (default, --f1, --f2), no Lyren required
 tools/recheck.sh --keep --export-v1   # Full corpus via native `lyr check --dependent --export`
 tools/probe.sh                        # 23 probes against latest Lyren main
 ```

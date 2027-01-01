@@ -16,7 +16,7 @@ Both bridges are untrusted: the verified checkers check the translated signature
 ## Usage
 
 ```sh
-tools/recheck.sh --fixtures          # 26 standalone fixtures (22 records 0 + 4 export 1), no Lyren required
+tools/recheck.sh --fixtures          # 28 standalone fixtures (22 records 0 + 6 export 1), no Lyren required
 tools/recheck.sh --keep --export-v1  # Full corpus via native `lyr check --dependent --export` (zero patch)
 tools/recheck.sh                     # Fetch/boot latest Lyren main and compare via records_export
 tools/recheck.sh --mutants 40        # Random single-field record mutations on accepted units
@@ -38,7 +38,17 @@ tools/recheck.sh --targeted          # 49-class rule-targeted attacks (recheck/t
 
 ## Fixtures & Verdicts
 
-[tests/](tests) contains **26 fixtures** (22 `lyren records 0` fixtures including 10 rule-targeted attacks and 3 F2 Glue/HIT fixtures, plus 4 native `lyren export 1` fixtures: `accepted_v1_id.rec`, `f2_accepted_v1_circle.rec`, `rejected_v1_axiom.rec`, and `unreadable_v1_bad_ref.rec`).
+[tests/](tests) contains **28 fixtures**. Of these, 22 use `lyren records 0`
+(including 10 rule-targeted attacks and 3 F2 Glue/HIT fixtures) and 6 use native
+`lyren export 1`.
+
+[The mixed recursors](tests/accepted_v1_mixed_natrec.rec) prove
+`count n + row n 1 = row n 1 + count n` by reflexivity. The first recursor returns
+a number and the second returns a function. When comparing summands, different
+motives rule out a match before the checker compares the branches.
+[The changed zero case](tests/rejected_v1_natrec_zero.rec) keeps the motive and
+step fixed but starts one recursion at 1 instead of 0. At zero its claim would
+give `0 = 1`.
 
 | Last line | Exit status | Meaning |
 | --- | --- | --- |

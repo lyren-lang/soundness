@@ -1,0 +1,24 @@
+lyren export 1
+nat
+key 2
+lam 2 1 1
+num_nat 0
+num_nat 1
+key 2
+key 0
+var 7
+lam 7 1 8
+lam 6 1 9
+key 0
+var 11
+elim_nat 3 4 10 12
+elim_nat 3 5 10 12
+path 1 13 14
+pi 11 1 15
+key 2
+var 17
+elim_nat 3 4 10 18
+refl 19
+lam 17 1 20
+opaque 16 21 changed_zero
+end 22 1
