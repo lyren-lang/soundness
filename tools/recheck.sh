@@ -91,7 +91,7 @@ for file in "$root"/recheck/tests/*.rec; do
     fi
 done
 echo "fixtures: $(find "$root/recheck/tests" -name '*.rec' | wc -l) files, $bad wrong ($f1_bad wrong in --f1, $f2_bad wrong in --f2)"
-[ "$bad" -eq 0 ] && [ "$f1_bad" -eq 0 ] && [ "$f2_bad" -eq 0 ]
+[ "$bad" -eq 0 ] && [ "$f1_bad" -eq 0 ] && [ "$f2_bad" -eq 0 ] || exit 1
 [ -z "$fixtures" ] || exit 0
 
 if [ -n "$keep" ]; then
